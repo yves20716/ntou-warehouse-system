@@ -121,7 +121,11 @@ if ($view === 'staff'): ?>
             <label>員工姓名<input name="name" maxlength="100" required value="<?= h($staffValues['name'] ?? '') ?>"></label>
             <label>職務<input name="job_title" maxlength="80" required value="<?= h($staffValues['job_title'] ?? '') ?>"></label>
             <label>在職狀態<select name="employment_status" required><option value="active" <?= ($staffValues['employment_status'] ?? 'active') === 'active' ? 'selected' : '' ?>>在職</option><option value="inactive" <?= ($staffValues['employment_status'] ?? '') === 'inactive' ? 'selected' : '' ?>>離職</option></select></label>
-            <label>直屬主管<select name="manager_id"><option value="">無直屬主管</option><?php foreach ($options['employees'] as $person): if ((string)$person['id'] === (string)($editing['id'] ?? '')) continue; ?><option value="<?= h($person['id']) ?>" <?= (string)$person['id'] === (string)($staffValues['manager_id'] ?? '') ? 'selected' : '' ?>><?= h($person['name']) ?>（#<?= h($person['id']) ?>）</option><?php endforeach; ?></select></label>
+            <label>直屬主管<select name="manager_id"><option value="">無直屬主管</option><?php foreach ($options['employees'] as $person):
+                if ((string)$person['id'] === (string)($editing['id'] ?? '')) continue;
+                $selectedManager = (string)$person['id'] === (string)($staffValues['manager_id'] ?? '');
+                if ($person['employment_status'] !== 'active' && !$selectedManager) continue;
+                ?><option value="<?= h($person['id']) ?>" <?= $selectedManager ? 'selected' : '' ?>><?= h($person['name']) ?>（<?= $person['employment_status'] !== 'active' ? '已離職，請重新指定' : '#'.h($person['id']) ?>）</option><?php endforeach; ?></select></label>
             <label>月薪（元，選填）<input type="number" name="monthly_salary" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="未設定" value="<?= h($staffValues['monthly_salary'] ?? '') ?>"></label>
             <label>生日（選填）<input type="date" name="birth_date" min="1000-01-01" max="<?= h((new DateTimeImmutable('today', new DateTimeZone('Asia/Taipei')))->format('Y-m-d')) ?>" value="<?= h($staffValues['birth_date'] ?? '') ?>"></label>
             <label>加班時數<input type="number" name="overtime_hours" required min="0" max="9999.99" step="0.01" inputmode="decimal" value="<?= h($staffValues['overtime_hours'] ?? '0') ?>"></label>

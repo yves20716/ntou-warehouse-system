@@ -8,6 +8,7 @@
 | 客戶、倉儲與管理員操作 | [完整使用流程](docs/USAGE.md) |
 | 網路部署 | [網路部署、建帳號與備份](docs/DEPLOYMENT.md) |
 | 程式與資料庫測試 | [回歸測試](tests/README.md) |
+| 課程 Demo | [Project 2 展示與檢查](docs/PROJECT2-CHECKLIST.md) |
 
 每次本機安裝會建立獨立資料庫。多人共用庫存資料時，請部署 HTTPS 網站，並連線至同一個服務。
 

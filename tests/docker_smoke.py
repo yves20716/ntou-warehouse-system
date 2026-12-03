@@ -68,6 +68,8 @@ def verify_result(browsers, report):
     name = report['goods_name']
     assert check_stock(client, name, 7) == str(report['stock_id'])
     assert check_stock(employee, name, 7) == str(report['stock_id'])
+    total = client.view('goods', q=name).record(name)[1]
+    assert total == '7 箱累計 1 批', ('Unexpected SQL stock total or batch count', total)
     movement_rows = matching_rows(client.view('movements', q=name), name)
     assert len(movement_rows) == 2, 'Expected exactly one receipt and one dispatch.'
     assert any(row[1] == '入庫' and row[-1] == '10 箱' for row in movement_rows)
@@ -89,6 +91,7 @@ def exercise(browsers, mode):
     ids = re.findall(r'view=goods&amp;edit=(\d+)#client-goods-form', goods.body)
     assert len(ids) == 1, 'Fixture goods were not created exactly once.'
     goods_id = ids[0]
+    assert goods.record(name)[1] == '0 箱累計 0 批', 'A new good must show zero stock and zero batches.'
     assert not matching_rows(other.view('goods', q=name), name)
     # A production install has no seeded goods; create one for the second client so
     # its genuine inbound-request form exists when testing forged ownership.
@@ -152,6 +155,18 @@ def exercise(browsers, mode):
     row = hr.view('staff', q=staff).record(staff)
     assert '測試理貨員' in row
     assert hr.view('staff', edit=staff_id).form('employee_save')['fields']['monthly_salary'] == '36000.00'
+    subordinate = 'Docker部屬-' + tag
+    hr.submit(hr.view('staff'), 'employee_save', {'name': subordinate, 'job_title': '測試員', 'monthly_salary': '35000', 'employment_status': 'active', 'manager_id': staff_id})
+    subordinate_id = re.search(r'#(\d+)', hr.view('staff', q=subordinate).record(subordinate)[0]).group(1)
+    hr.submit(hr.view('staff', edit=staff_id), 'employee_save', {'employment_status': 'inactive'})
+    manager_options = hr.view('staff').form('employee_save')['options']['manager_id']
+    assert all(option.get('value') != staff_id for option in manager_options), 'Inactive employee remains selectable as a new supervisor.'
+    subordinate_page = hr.view('staff', edit=subordinate_id)
+    assert subordinate_page.form('employee_save')['fields']['manager_id'] == staff_id, 'Inactive supervisor was silently cleared.'
+    assert '已離職，請重新指定' in subordinate_page.body
+    hr.submit(subordinate_page, 'employee_save', expected='error')
+    hr.submit(hr.view('staff', edit=subordinate_id), 'employee_save', {'manager_id': ''})
+    hr.submit(hr.view('staff', q=subordinate), 'employee_delete', record_id=subordinate_id)
     hr.submit(hr.view('staff', q=staff), 'employee_delete', record_id=staff_id)
     assert not matching_rows(hr.view('staff', q=staff), staff)
     print('PASS role write boundaries and staff create/update/delete', flush=True)

@@ -27,8 +27,8 @@ if ($view === 'goods'):
     <section class="panel"><?php ui_section('我的品項'); ui_search($view, $q, '輸入貨物名稱'); ?>
     <?php if (!$data['goods']): ?><div class="quiet-empty"><h3><?= $q !== '' ? '找不到符合條件的貨物' : '尚無貨物品項' ?></h3><a class="button primary" href="?view=goods#client-goods-form">建立品項</a></div><?php else: ?>
     <div class="table-scroll" tabindex="0" role="region" aria-label="貨物品項"><table><thead><tr><th scope="col">貨物名稱</th><th scope="col">目前在庫</th><th scope="col">操作</th></tr></thead><tbody>
-    <?php foreach ($data['goods'] as $g): $total = array_sum(array_column(array_filter($options['inventory'], fn($r) => (int)$r['goods_id'] === (int)$g['id']), 'quantity')); ?>
-    <tr><td><strong><?= h($g['name']) ?></strong><small class="record-sub">品項 #<?= h($g['id']) ?></small></td><td><strong class="balance"><?= number_format($total) ?></strong> <?= h($g['unit']) ?></td><td><div class="row-actions"><a href="?view=goods&amp;edit=<?= h($g['id']) ?>#client-goods-form">編輯</a><a class="batch-action" href="?view=requests&amp;goods=<?= h($g['id']) ?>#request-in-form">申請入庫 →</a></div></td></tr>
+    <?php foreach ($data['goods'] as $g): ?>
+    <tr><td><strong><?= h($g['name']) ?></strong><small class="record-sub">品項 #<?= h($g['id']) ?></small></td><td><strong class="balance"><?= number_format((int)$g['total_quantity']) ?></strong> <?= h($g['unit']) ?><small class="record-sub">累計 <?= h($g['batch_count']) ?> 批</small></td><td><div class="row-actions"><a href="?view=goods&amp;edit=<?= h($g['id']) ?>#client-goods-form">編輯</a><a class="batch-action" href="?view=requests&amp;goods=<?= h($g['id']) ?>#request-in-form">申請入庫 →</a></div></td></tr>
     <?php endforeach; ?></tbody></table></div><?php endif; ?></section>
     <section class="panel" id="client-goods-form" data-drawer <?= $input || $editId !== '' ? 'data-open' : '' ?>><?php ui_section($editing ? '編輯貨物品項' : '建立貨物品項'); ?>
         <?php if ($editId !== '' && !$editing): ?><p class="empty">找不到這項貨物，請返回品項清單。</p><?php else: ?>

@@ -28,6 +28,7 @@ if (($argv[1] ?? '') === 'worker') {
     } catch (DomainException $e) { echo "rejected\n"; }
     exit;
 }
+require __DIR__ . '/qa_session.php';
 function concurrent(int $first, int $second): array {
     $workers=[];
     foreach ([$first,$second] as $id) {
@@ -53,11 +54,12 @@ create_stock_request('in',1);$in=request_id($goods);
 check(rows('SELECT id FROM inventory WHERE goods_id=?',[$goods])===[],'Pending receipt changed stock.');
 $_POST=['id'=>(string)$goods,'client_id'=>'2','name'=>$name,'unit'=>'台'];denied(fn()=>save_goods());
 $_POST=['id'=>(string)$in];denied(fn()=>cancel_stock_request(2));
-$_SESSION['user_id']=rows("SELECT id FROM users WHERE role='client' AND client_id=2 LIMIT 1")[0]['id'];
+qa_sign_in('client2');
 check(request_data($name)===[],'Request query leaked another tenant.');
-$_SESSION['user_id']=rows("SELECT id FROM users WHERE role='client' AND client_id=1 LIMIT 1")[0]['id'];
+qa_sign_in('client');
 check(count(request_data($name))===1,'Own request missing.');
 echo "PASS tenant-owned goods and requests, owner/unit history lock, request query isolation\n";
+qa_sign_in('employee');
 $_POST=['id'=>(string)$in,'section_id'=>'3'];denied(fn()=>complete_stock_request(2));
 check(rows('SELECT status FROM stock_requests WHERE id=?',[$in])[0]['status']==='pending','Failed receipt changed request status.');
 $_POST=['id'=>(string)$in,'section_id'=>'1'];
@@ -98,3 +100,4 @@ foreach (['cancel','reject'] as $mode) {
 }
 echo "PASS cancellation/rejection preserve history and cannot complete\n";
 echo "PASS request database regressions; QA tag {$tag}\n";
+$qaFinished = true;

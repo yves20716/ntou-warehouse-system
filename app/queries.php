@@ -41,8 +41,14 @@ function dashboard_data(string $q = '', ?int $warehouseId = null): array
 
     $tenant = $user['role'] === 'client' ? (int)$user['client_id'] : null;
     $data['goods'] = dashboard_rows(
-        'SELECT g.id, g.client_id, c.name AS client_name, g.name, g.unit
-         FROM goods g JOIN clients c ON c.id = g.client_id',
+        'SELECT g.id, g.client_id, c.name AS client_name, g.name, g.unit,
+                COALESCE(stock.total_quantity, 0) AS total_quantity,
+                COALESCE(stock.batch_count, 0) AS batch_count
+         FROM goods g JOIN clients c ON c.id = g.client_id
+         LEFT JOIN (
+             SELECT goods_id, SUM(quantity) AS total_quantity, COUNT(*) AS batch_count
+             FROM inventory GROUP BY goods_id
+         ) stock ON stock.goods_id = g.id',
         'g.id', $q, ['g.id', 'c.name', 'g.name'], $tenant
     );
     $lots = ' JOIN goods g ON i.goods_id = g.id JOIN clients c ON c.id = g.client_id
