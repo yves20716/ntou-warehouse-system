@@ -38,4 +38,6 @@
 - 資料庫測試已更新登入狀態；中途重新導向或提前結束會回傳失敗。
 - 角色、CSRF、欄位驗證、並行收發、帳號啟停與一次性連結檢查通過。
 
+Docker 本機示範版與 HTTPS 部署版也已在 amd64、arm64 通過驗證：[執行紀錄](https://github.com/yves20716/ntou-warehouse-system/actions/runs/47038915710)。
+
 完整測試指令見 [tests/README.md](../tests/README.md)。正式報告與個人分工表另行保存在本機，不納入公開儲存庫。

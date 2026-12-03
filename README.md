@@ -128,4 +128,4 @@ mysql -u root -p warehouse < database/migrations/20261126-account-management.sql
 - 升級後出現缺少資料表或欄位：依上方順序執行 migration，保留既有資料卷，勿重新匯入示範資料。
 - 跨電腦連線：本機版只接受 loopback 連線。請依 [HTTPS 部署流程](docs/DEPLOYMENT.md) 設定主機與網域。
 
-2026-11-26 已在 Ubuntu 24.04 amd64、arm64 的全新環境完成 Docker 測試。本機示範版與 HTTPS 部署版均通過建表、登入、收發、帳號管理及重啟後資料保留的檢查，詳見 [Docker 驗證紀錄](docs/DOCKER-VERIFICATION.md)。
+2026-12-03 已在 Ubuntu 24.04 amd64、arm64 的全新環境完成 Docker 測試。本機示範版與 HTTPS 部署版均通過建表、登入、收發、帳號管理及重啟後資料保留的檢查，詳見 [Docker 驗證紀錄](docs/DOCKER-VERIFICATION.md)。
