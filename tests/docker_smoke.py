@@ -72,8 +72,8 @@ def verify_result(browsers, report):
     assert total == '7 箱累計 1 批', ('Unexpected SQL stock total or batch count', total)
     movement_rows = matching_rows(client.view('movements', q=name), name)
     assert len(movement_rows) == 2, 'Expected exactly one receipt and one dispatch.'
-    assert any(row[1] == '入庫' and row[-1] == '10 箱' for row in movement_rows)
-    assert any(row[1] == '出庫' and row[-1] == '3 箱' for row in movement_rows)
+    assert any(row[1] == '入庫' and row[2] == '+10箱' for row in movement_rows)
+    assert any(row[1] == '出庫' and row[2] == '−3箱' for row in movement_rows)
     for key in ['in_request_id', 'out_request_id']:
         assert '已完成' in request_row(client, name, report[key])
     assert '已取消' in request_row(client, name, report['cancel_request_id'])
@@ -88,9 +88,7 @@ def exercise(browsers, mode):
     name = 'Docker收納盒-' + tag
     client.submit(client.view('goods'), 'client_goods_save', {'name': name, 'unit': '箱'})
     goods = client.view('goods', q=name)
-    ids = re.findall(r'view=goods&amp;edit=(\d+)#client-goods-form', goods.body)
-    assert len(ids) == 1, 'Fixture goods were not created exactly once.'
-    goods_id = ids[0]
+    goods_id = goods.edit_id(name, 'goods', 'client-goods-form')
     assert goods.record(name)[1] == '0 箱累計 0 批', 'A new good must show zero stock and zero batches.'
     assert not matching_rows(other.view('goods', q=name), name)
     # A production install has no seeded goods; create one for the second client so

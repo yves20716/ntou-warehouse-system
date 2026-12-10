@@ -24,12 +24,30 @@ if ($view === 'goods'):
     $values = array_replace($editing ?? [], $input);
     $locked = $editing && (array_filter($options['inventory'], fn($r) => (int)$r['goods_id'] === (int)$editing['id']) || array_filter($requests, fn($r) => $r['type'] === 'in' && (int)$r['goods_id'] === (int)$editing['id']));
     if ($locked) $values['unit'] = $editing['unit']; ?>
-    <section class="panel"><?php ui_section('我的品項'); ui_search($view, $q, '輸入貨物名稱'); ?>
-    <?php if (!$data['goods']): ?><div class="quiet-empty"><h3><?= $q !== '' ? '找不到符合條件的貨物' : '尚無貨物品項' ?></h3><a class="button primary" href="?view=goods#client-goods-form">建立品項</a></div><?php else: ?>
-    <div class="table-scroll" tabindex="0" role="region" aria-label="貨物品項"><table><thead><tr><th scope="col">貨物名稱</th><th scope="col">目前在庫</th><th scope="col">操作</th></tr></thead><tbody>
-    <?php foreach ($data['goods'] as $g): ?>
-    <tr><td><strong><?= h($g['name']) ?></strong><small class="record-sub">品項 #<?= h($g['id']) ?></small></td><td><strong class="balance"><?= number_format((int)$g['total_quantity']) ?></strong> <?= h($g['unit']) ?><small class="record-sub">累計 <?= h($g['batch_count']) ?> 批</small></td><td><div class="row-actions"><a href="?view=goods&amp;edit=<?= h($g['id']) ?>#client-goods-form">編輯</a><a class="batch-action" href="?view=requests&amp;goods=<?= h($g['id']) ?>#request-in-form">申請入庫 →</a></div></td></tr>
-    <?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+    <?php
+    $pendingByGoods = [];
+    foreach ($requests as $request) {
+        if ($request['status'] !== 'pending') continue;
+        $id = (int)$request['goods_id'];
+        $pendingByGoods[$id] = ($pendingByGoods[$id] ?? 0) + 1;
+    }
+    $stockedGoods = count(array_filter($options['goods'], static fn($g) => (int)$g['total_quantity'] > 0));
+    ?>
+    <div class="catalog-layout">
+        <section class="panel catalog-main"><?php ui_section('我的品項'); ui_search($view, $q, '輸入貨物名稱'); ?>
+        <?php if (!$data['goods']): ?><div class="quiet-empty"><h3><?= $q !== '' ? '找不到符合條件的貨物' : '尚無貨物品項' ?></h3><a class="button primary" href="?view=goods#client-goods-form">建立品項</a></div><?php else: ?>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="貨物品項"><table class="goods-table client-catalog"><thead><tr><th scope="col">品項</th><th scope="col">在庫數量</th><th scope="col">收發申請</th><th scope="col">操作</th></tr></thead><tbody>
+        <?php foreach ($data['goods'] as $g): $pendingCount = $pendingByGoods[(int)$g['id']] ?? 0; ?>
+        <tr><td><a class="record-title" href="?view=goods&amp;edit=<?= h($g['id']) ?>#client-goods-form"><?= h($g['name']) ?></a><small class="record-sub">#<?= h($g['id']) ?> · <?= h($g['unit']) ?></small></td>
+            <td class="quantity-cell" data-label="目前在庫"><strong class="balance"><?= number_format((int)$g['total_quantity']) ?></strong> <?= h($g['unit']) ?><small class="record-sub">累計 <?= h($g['batch_count']) ?> 批</small></td>
+            <td><?php if ($pendingCount): ?><a class="catalog-pending" href="?view=requests&amp;status=pending&amp;q=<?= h(rawurlencode($g['name'])) ?>"><?= $pendingCount ?> 筆待處理</a><?php else: ?><span class="muted">無待處理</span><?php endif; ?></td>
+            <td><div class="row-actions"><a class="batch-action" href="?view=requests&amp;goods=<?= h($g['id']) ?>#request-in-form">申請入庫</a><a href="?view=inventory&amp;q=<?= h(rawurlencode($g['name'])) ?>">查看批次</a><a href="?view=goods&amp;edit=<?= h($g['id']) ?>#client-goods-form">編輯</a></div></td></tr>
+        <?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+        <aside class="catalog-context">
+            <section class="panel"><div class="panel-head"><h2>品項概況</h2></div><dl class="catalog-facts"><div><dt>已建檔</dt><dd><?= count($options['goods']) ?><small> 項</small></dd></div><div><dt>有庫存</dt><dd><?= $stockedGoods ?><small> 項</small></dd></div><div><dt>尚未入庫</dt><dd><?= count(array_filter($options['goods'], static fn($g) => (int)$g['batch_count'] === 0)) ?><small> 項</small></dd></div></dl></section>
+            <section class="catalog-next"><h2>取回貨物</h2><p>從庫存批次選擇要出庫的貨物。</p><a class="button outline" href="?view=inventory">查看庫存</a></section>
+        </aside>
+    </div>
     <section class="panel" id="client-goods-form" data-drawer <?= $input || $editId !== '' ? 'data-open' : '' ?>><?php ui_section($editing ? '編輯貨物品項' : '建立貨物品項'); ?>
         <?php if ($editId !== '' && !$editing): ?><p class="empty">找不到這項貨物，請返回品項清單。</p><?php else: ?>
         <form class="field-grid panel-body" method="post" action="actions.php"><?php ui_fields('client_goods_save'); ?><input type="hidden" name="id" value="<?= h($editing['id'] ?? '') ?>">
@@ -40,7 +58,7 @@ if ($view === 'goods'):
     </section>
 <?php endif;
 if ($view === 'inventory'): ?>
-    <section class="panel"><?php ui_section('我的庫存'); ui_search($view, $q, '找貨名、批號或儲區', $warehouseId); ui_inventory($data['inventory'], false, $q); ?></section>
+    <?php ui_inventory_workspace($data['inventory'], false, $q, $warehouseId, $options['inventory']); ?>
     <?php ui_lot_details($data['inventory'], $options['movements']); ?>
 <?php endif;
 if ($view === 'movements'): ?>

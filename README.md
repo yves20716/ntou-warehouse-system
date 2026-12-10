@@ -8,9 +8,13 @@
 | 客戶、倉儲與管理員操作 | [完整使用流程](docs/USAGE.md) |
 | 網路部署 | [網路部署、建帳號與備份](docs/DEPLOYMENT.md) |
 | 程式與資料庫測試 | [回歸測試](tests/README.md) |
-| 課程 Demo | [Project 2 展示與檢查](docs/PROJECT2-CHECKLIST.md) |
+| 課程 Demo | [Demo 講解 PDF](docs/demo/NEXUS-WMS-Demo.pdf)、[評分項目與程式對照](docs/PROJECT2-CHECKLIST.md) |
 
-每次本機安裝會建立獨立資料庫。多人共用庫存資料時，請部署 HTTPS 網站，並連線至同一個服務。
+介面以電腦操作為主，上方導覽切換作業。倉儲首頁集中待辦收發與庫存查詢；批次頁依倉庫瀏覽，申請頁並排顯示清單與摘要，進出貨紀錄可按日期查閱。
+
+![收發工作台：待辦、庫存查詢與直接收發](docs/images/desktop-workbench.jpg)
+
+各台電腦的本機安裝使用獨立資料庫。多人共用庫存資料時，請部署 HTTPS 網站，並連線至同一個服務。
 
 ## 在本機啟動
 
@@ -19,11 +23,11 @@
 ```sh
 git clone https://github.com/yves20716/ntou-warehouse-system.git
 cd ntou-warehouse-system
-docker compose up --build -d
+docker compose up -d --build
 docker compose ps
 ```
 
-啟動後，在瀏覽器開啟 `http://localhost:8080`。首次啟動會在新的 MySQL 資料卷建立資料表並載入示範資料。
+等 `docker compose ps` 顯示 `db` 為 healthy、`web` 已啟動後，在瀏覽器開啟 `http://localhost:8080`。首次啟動會在新的 MySQL 資料卷建立資料表並載入示範資料。
 
 若 8080 已被占用，在專案根目錄的 `.env` 寫入 `WAREHOUSE_PORT=8081`，再執行相同指令，網址改成 `http://localhost:8081`。`.env` 不會提交到 Git。執行 `docker compose stop` 可關閉服務，`docker compose up -d` 可再次開啟，原資料會保留。
 
@@ -38,11 +42,11 @@ docker compose ps
 
 ## 進出貨操作範例
 
-1. 用 `client` 登入「貨物品項」，建立「展示用收納盒」，單位填「箱」，再從該列點「申請入庫」，數量填 10。申請狀態為「待處理」，庫存維持不變。
-2. 改用 `employee` 登入，工作台會列出待處理申請。點「處理申請」，儲區選「基隆港倉／A-01」，確認入庫 10 箱。
-3. 改用 `client`，在「庫存批次」找到這批貨，點「申請出庫」，填 3。再由 `employee` 確認出庫，庫存剩 7 箱。
-4. 點貨物名稱或「明細」，可在側邊面板查看這個批次的入庫 10 箱與出庫 3 箱。`client2` 查不到這批海岬選物的貨物。
-5. 客戶可取消尚未處理的申請；倉儲人員無法受理時可填原因，客戶能在明細看到回覆。
+1. 用 `client` 登入「貨物品項」，按「建立品項」。貨名填「展示用收納盒-日期時間」，單位填「箱」，再從該列點「申請入庫」，數量填 10。
+2. 改用 `employee` 登入，在「收發工作台」的待辦清單點「處理申請」，儲區選「基隆港倉／A-01」，按「確認入庫 10 箱」。也可到「客戶申請」搜尋貨名，點選左側申請，在右側摘要按「處理這筆申請」。
+3. 改用 `client`，到「庫存批次」從左側選「基隆港倉」，搜尋本次貨名。點該批次的「申請出庫」，填 3，再由 `employee` 確認出庫，庫存剩 7 箱。
+4. 開啟「進出貨紀錄」，搜尋本次貨名，再從左側選操作日期。應有 `+10` 與 `−3` 兩筆紀錄。點批次的貨名或「明細」也可查看收發歷程。
+5. 客戶可取消尚未處理的申請；倉儲無法受理時可填原因，客戶從申請摘要開啟「查看完整明細」即可查看回覆。`client2` 查不到海岬選物的貨物。
 
 出庫申請不會預扣或保留庫存；實際完成時會再次檢查餘量。每筆申請只能處理一次。倉儲員工仍可直接登記現場收發。新增、編輯、申請與批次明細以側邊面板開啟，關閉後保留原清單位置；若有未儲存的修改，會提示確認。
 
@@ -97,19 +101,37 @@ php -S 127.0.0.1:8080 -t public
 
 帳號啟用與密碼重設使用 `account_tokens`，管理操作記錄於 `admin_audit`。目前共 11 張資料表、18 個外鍵。帳號停用或員工離職後，既有登入會失效，原收發紀錄仍可查詢。
 
-## 更新已有的資料庫
+## 更新已有的本機安裝
 
-先備份，再更新程式；保留原資料卷，勿重新匯入示範資料。只有 8 張表的舊版須先新增收發申請表，接著執行帳號管理 migration。
+本次桌面介面更新不變更資料表。已使用帳號管理版本的安裝，先備份，再從原專案目錄更新：
 
 ```sh
-# 僅供尚無 stock_requests 的安裝：
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' < database/migrations/20261126-stock-requests.sql
-
-# 新增帳號狀態、月薪、一次性憑證與管理紀錄：
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' < database/migrations/20261126-account-management.sql
+mkdir -p backups
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -u"$MYSQL_USER" --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' > backups/before-desktop-update.sql
+git pull --ff-only
+docker compose up -d --build
+docker compose ps
 ```
 
-使用自行安裝的 MySQL 時，以具建表及 CREATE ROUTINE 權限的管理帳號執行：
+若同名備份已存在，請先換一個檔名。保留原專案目錄、`.env` 與資料卷；帳號、貨物和庫存會沿用既有資料。更新後重新整理網頁即可看到新介面。`git pull` 若提示本機有未提交修改，先保存或處理這些修改，再更新。
+
+不要執行 `docker compose down -v`，也不要重新匯入 `02-seed.sql`，以免移除或覆寫既有資料。備份已由 Git 排除，應保存在私人位置。正式環境請依[部署文件的更新步驟](docs/DEPLOYMENT.md#更新既有安裝)操作。
+
+### 2026-11-26 前的舊版資料庫
+
+只有 8 張表的舊版須先新增收發申請表，再執行帳號管理 migration。以下指令適用於本機 Docker 示範版，從已更新的專案根目錄執行：
+
+```sh
+docker compose stop web
+# 僅供尚無 stock_requests 的安裝：
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < database/migrations/20261126-stock-requests.sql
+
+# 尚未升級帳號管理的安裝：
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < database/migrations/20261126-account-management.sql
+docker compose up -d --build
+```
+
+本機示範版的資料庫帳號具備建表權限。若已自行縮減權限，請改用具建表及 CREATE ROUTINE 權限的管理帳號。自行安裝 MySQL 時可執行：
 
 ```sh
 # 僅供尚無 stock_requests 的安裝：

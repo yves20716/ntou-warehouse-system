@@ -1,5 +1,24 @@
 # Docker 驗證紀錄
 
+## 2026-12-10 桌面介面更新
+
+在 macOS Apple Silicon 的 Docker Desktop，以獨立 Compose 專案及全新資料卷建置新版。Docker Engine 為 `29.10.1`（arm64），Compose 為 `5.8.1`。
+
+| 檢查 | 實際結果 |
+| --- | --- |
+| 首次啟動 | MySQL 健康檢查通過，登入頁可開啟；建立 11 張表、18 個外鍵 |
+| 種子資料 | 4 個帳號、2 家客戶、5 個貨物品項、4 批庫存、6 筆進出貨；申請為 0 |
+| 新版操作流程 | 四帳號登入、客戶建檔、申請與倉儲確認均通過；入庫 10 箱、出庫 3 箱後，畫面與資料庫皆為 7 箱 |
+| 權限及資料處理 | 客戶隔離、跨角色寫入限制、取消、未受理、重送、超額出庫及人員新增修改刪除均通過 |
+| 帳號管理 | 建帳號、一次性啟用、重發、過期、並行提交、停用及離職後登入失效均通過 |
+| 重新啟動 | `stop` 後再次 `up`，十一張表的資料雜湊一致；收發紀錄與申請結果仍可查詢 |
+| 本機備份與升級 | README 的 `MYSQL_USER`／`MYSQL_PASSWORD` 備份及 migration 指令執行成功 |
+| 舊版資料 | 從八表升級為十一表，兩份 migration 各重跑一次；原有 6 筆異動與庫存總量 158 保留，`hr` 角色轉為 `admin`，既有月薪維持 NULL |
+
+`docker_smoke.py` 已配合新版表格調整欄位與編輯連結定位，保留原有業務斷言。本次本機驗證使用 `compose.yaml`；跨架構及 HTTPS 部署版的紀錄如下。
+
+## 2026-12-03 跨架構與部署驗證
+
 2026-12-03（台灣時間）於 GitHub Actions 的 amd64、arm64 主機完成 Docker 測試，兩種架構均通過。測試版本為 `44c49110286d7c3ef83cf3fc7924a02851756c5c`，使用獨立環境與全新資料卷。
 
 [完整執行紀錄](https://github.com/yves20716/ntou-warehouse-system/actions/runs/47038915710)
@@ -11,7 +30,7 @@
 
 執行紀錄包含映像標籤與 digest。專案使用 `php:8.4-cli`、`php:8.4-apache`、`mysql:8.4`、`caddy:2-alpine`；映像更新後應重新執行驗證。
 
-## 本機示範版
+### 本機示範版
 
 依 README 建置並啟動 `compose.yaml`。自動化指令加上 `--wait`，待容器就緒後執行測試。
 
@@ -31,7 +50,7 @@
 | 離職主管 | 新增員工選單不列離職者；既有關聯保留並提示重新指定，原值送出會被拒絕 |
 | `stop` 後再次 `up` | 十一表所有資料的雜湊一致，重新登入後仍查得到 7 箱及兩筆紀錄 |
 
-## 帳號與人員管理
+### 帳號與人員管理
 
 以下檢查在兩種處理器架構的本機版與 HTTPS 部署版均通過。
 
@@ -46,7 +65,7 @@
 | 員工離職 | 所屬帳號無法繼續登入，也不能替離職員工建立新帳號 |
 | 管理紀錄 | 留下操作者與對象，事件內容沒有密碼或完整憑證；拒絕的升權操作不會新增帳號 |
 
-## HTTPS 部署版
+### HTTPS 部署版
 
 使用 `bin/production.sh` 與 `compose.production.yaml`，測試網域設為 `localhost`。Caddy 產生本機 CA，測試程式以該 CA 驗證 TLS 憑證與主機名稱。
 
@@ -62,6 +81,6 @@
 
 開啟 [Actions 頁面](https://github.com/yves20716/ntou-warehouse-system/actions/workflows/demo.yml)，選 **Run workflow**。有程式或設定變更時也會自動執行；只有 Markdown 文件修改時略過。
 
-測試範圍為 Linux amd64／arm64 容器。Windows／macOS 的 Docker Desktop 安裝、公開網域 DNS 設定與憑證簽發尚未驗證。
+跨架構測試範圍為 Linux amd64／arm64 容器。macOS Apple Silicon 的本機示範版另於 2026-12-10 通過驗證。Docker Desktop 全新安裝、Windows 主機、公開網域 DNS 設定與憑證簽發尚未驗證。
 
 本機安裝步驟見 [README](../README.md)；主機與網域設定見 [部署文件](DEPLOYMENT.md)。

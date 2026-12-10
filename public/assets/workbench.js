@@ -1,5 +1,51 @@
 (() => {
+    function setupRequestInspectors() {
+        document.querySelectorAll('[data-request-workspace]').forEach((workspace) => {
+            const inspector = workspace.querySelector('.request-inspector');
+            const rows = [...workspace.querySelectorAll('tr[data-request-id]')];
+            const previews = [...workspace.querySelectorAll('[data-request-preview]')];
+            const empty = workspace.querySelector('[data-request-empty]');
+            const position = workspace.querySelector('[data-request-position]');
+            if (!inspector || !rows.length) return;
+            let selected = null;
+
+            function select(id) {
+                const row = rows.find((item) => item.dataset.requestId === id && !item.hidden);
+                selected = row?.dataset.requestId ?? null;
+                rows.forEach((item) => {
+                    const active = item.dataset.requestId === selected;
+                    item.classList.toggle('is-selected', active);
+                    item.querySelector('[data-request-select]')?.setAttribute('aria-pressed', String(active));
+                });
+                previews.forEach((preview) => { preview.hidden = preview.dataset.requestPreview !== selected; });
+                empty.hidden = selected !== null;
+                position.textContent = selected === null ? '' : `#${selected}`;
+            }
+
+            function sync() {
+                const visible = rows.filter((row) => !row.hidden);
+                select(visible.some((row) => row.dataset.requestId === selected) ? selected : visible[0]?.dataset.requestId);
+            }
+
+            workspace.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-request-select]');
+                if (button) {
+                    select(button.dataset.requestSelect);
+                    return;
+                }
+                if (event.target.closest('a, button, input, select, textarea, details')) return;
+                const row = event.target.closest('tr[data-request-id]');
+                if (row) select(row.dataset.requestId);
+            });
+            workspace.addEventListener('table:render', sync);
+            inspector.hidden = false;
+            workspace.classList.add('is-ready');
+            sync();
+        });
+    }
+
     function setup() {
+        setupRequestInspectors();
         if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
         if (document.querySelector('dialog[data-workbench]')) return;
         const sections = [...document.querySelectorAll('section[data-drawer][id]')];

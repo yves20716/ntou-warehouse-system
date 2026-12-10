@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 import sys
 import re
@@ -16,6 +16,8 @@ class Page(HTMLParser):
         super().__init__()
         self.url, self.status, self.body = url, status, body
         self.forms, self.rows, self.notices = [], [], []
+        self.row_links = []
+        self.current_row_links = None
         self.current_form = self.current_row = self.current_cell = None
         self.select = self.notice = None
         self.feed(body)
@@ -37,6 +39,9 @@ class Page(HTMLParser):
                 self.current_form["fields"][self.select] = attrs.get("value", "")
         if tag == "tr":
             self.current_row = []
+            self.current_row_links = []
+        if tag == "a" and self.current_row_links is not None and "href" in attrs:
+            self.current_row_links.append(attrs["href"])
         if tag == "td" and self.current_row is not None:
             self.current_cell = []
         if tag == "div" and "notice" in attrs.get("class", "").split():
@@ -59,7 +64,9 @@ class Page(HTMLParser):
         if tag == "tr" and self.current_row is not None:
             if self.current_row:
                 self.rows.append(self.current_row)
+                self.row_links.append(self.current_row_links)
             self.current_row = None
+            self.current_row_links = None
         if tag == "div" and self.notice is not None:
             self.notices.append((self.notice[0], "".join(self.notice[1])))
             self.notice = None
@@ -80,6 +87,23 @@ class Page(HTMLParser):
         matches = [row for row in self.rows if any(name in cell for cell in row)]
         assert len(matches) == 1, (name, matches)
         return matches[0]
+
+    def edit_id(self, name, view, fragment):
+        # A record can link to its edit form from both its name and its action.
+        # Require one record and one distinct destination, independent of column order.
+        matches = [index for index, row in enumerate(self.rows) if any(name in cell for cell in row)]
+        assert len(matches) == 1, (name, matches)
+        destinations = set()
+        for href in self.row_links[matches[0]]:
+            url = urljoin(self.url, href)
+            parsed = urlsplit(url)
+            query = parse_qs(parsed.query)
+            if query.get("view") == [view] and parsed.fragment == fragment and "edit" in query:
+                assert parsed.netloc == urlsplit(self.url).netloc and parsed.path == urlsplit(self.url).path, url
+                assert len(query["edit"]) == 1 and re.fullmatch(r"[0-9]+", query["edit"][0]), url
+                destinations.add(url)
+        assert len(destinations) == 1, (name, destinations)
+        return parse_qs(urlsplit(next(iter(destinations))).query)["edit"][0]
 
 
 class LocalRedirect(HTTPRedirectHandler):
@@ -147,7 +171,7 @@ def run(base):
 
     page = employee.view("goods")
     created = employee.submit(page, "goods_save", {"name": name, "client_id": "1", "unit": "箱"})
-    goods_id = created.record(name)[0].lstrip("#")
+    goods_id = created.edit_id(name, "goods", "goods-form")
     page = employee.view("goods", edit=goods_id)
     bad = employee.submit(page, "goods_save", {"name": name + "修改", "unit": ""}, expected="error")
     assert "edit=" + goods_id in bad.url
@@ -186,14 +210,14 @@ def run(base):
 
     staff = "後端員工" + tag
     created = hr.submit(hr.view("staff"), "employee_save", {"name": staff, "job_title": "測試員", "monthly_salary": "35000", "employment_status": "active", "insurer": "0"})
-    staff_id = re.search(r"#(\d+)", created.record(staff)[0]).group(1)
+    staff_id = created.edit_id(staff, "staff", "staff-form")
     assert hr.view("staff", edit=staff_id).form("employee_save")["fields"]["insurer"] == "0"
     bad = hr.submit(hr.view("staff", edit=staff_id), "employee_save", {"monthly_salary": "-1", "name": staff + "改"}, expected="error")
     assert "edit=" + staff_id in bad.url and bad.form("employee_save")["fields"]["name"] == staff + "改"
     for changes in [{"birth_date": "2099-01-01"}, {"birth_date": "2026-02-30"}, {"manager_id": staff_id}, {"monthly_salary": "100000000"}]:
         hr.submit(hr.view("staff", edit=staff_id), "employee_save", changes, expected="error")
     created = hr.submit(hr.view("staff"), "employee_save", {"name": staff + "主管", "job_title": "測試主管", "monthly_salary": "35000", "employment_status": "active", "manager_id": staff_id})
-    manager_id = re.search(r"#(\d+)", created.record(staff + "主管")[0]).group(1)
+    manager_id = created.edit_id(staff + "主管", "staff", "staff-form")
     hr.submit(hr.view("staff", edit=staff_id), "employee_save", {"manager_id": manager_id}, expected="error")
     protected = hr.submit(hr.view("staff"), "employee_delete", record_id=staff_id, expected="error")
     assert "部屬" in protected.notices[0][1]

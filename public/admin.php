@@ -25,17 +25,30 @@ $accountRole = ($accountInput['role'] ?? '') === 'client' ? 'client' : 'employee
 function admin_ui_accounts(array $accounts, array $roleNames, array $statusNames, array $statusColors, bool $preview = false): void {
     if (!$accounts) { ui_no_records('找不到符合條件的帳號。'); return; } ?>
     <div class="table-scroll" tabindex="0" role="region" aria-label="帳號清單"><table class="account-table">
-    <thead><tr><th scope="col">帳號</th><th scope="col">角色</th><th scope="col">所屬員工／客戶</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody>
+    <thead><tr><th scope="col">登入帳號</th><th scope="col">所屬對象</th><th scope="col">登入狀態</th><th scope="col">帳號作業</th></tr></thead><tbody>
     <?php foreach ($accounts as $account): ?>
         <tr>
-            <td><a class="record-title" href="<?= $preview ? '?view=accounts' : '' ?>#account-<?= h($account['id']) ?>"><?= h($account['username']) ?></a></td>
-            <td><?= h($roleNames[$account['role']]) ?></td>
-            <td><?= h($account['display_name']) ?><small class="record-sub"><?= $account['role'] === 'client' ? '客戶' : '員工' ?> #<?= h($account['client_id'] ?? $account['employee_id']) ?></small></td>
-            <td><span class="pill <?= h($statusColors[$account['status']]) ?>"><?= h($statusNames[$account['status']]) ?></span><?php if ($account['reset_requested_at']): ?><small class="record-sub">待重設密碼</small><?php endif; ?><?php if (($account['employment_status'] ?? '') === 'inactive'): ?><small class="record-sub">員工已離職</small><?php endif; ?></td>
-            <td><div class="row-actions"><a href="<?= $preview ? '?view=accounts' : '' ?>#account-<?= h($account['id']) ?>">管理</a></div></td>
+            <td><a class="record-title" href="<?= $preview ? '?view=accounts' : '' ?>#account-<?= h($account['id']) ?>"><?= h($account['username']) ?></a><small class="record-sub"><?= h($roleNames[$account['role']]) ?> · #<?= h($account['id']) ?></small></td>
+            <td><span class="identity-name"><?= h($account['display_name']) ?></span><small class="record-sub"><?= $account['role'] === 'client' ? '客戶' : '員工' ?> #<?= h($account['client_id'] ?? $account['employee_id']) ?><?php if (($account['employment_status'] ?? '') === 'inactive'): ?> · 已離職<?php endif; ?></small></td>
+            <td><span class="pill <?= h($statusColors[$account['status']]) ?>"><?= h($statusNames[$account['status']]) ?></span><?php if ($account['reset_requested_at']): ?><small class="record-sub account-attention">待重設密碼</small><?php endif; ?><?php if (($account['employment_status'] ?? '') === 'inactive'): ?><small class="record-sub">無法登入</small><?php endif; ?></td>
+            <td><div class="row-actions"><a href="<?= $preview ? '?view=accounts' : '' ?>#account-<?= h($account['id']) ?>"><?= $account['role'] === 'admin' ? '查看權限' : '管理帳號' ?></a></div></td>
         </tr>
     <?php endforeach; ?>
     </tbody></table></div>
+<?php }
+
+function admin_ui_tasks(array $accounts, string $title, string $note, array $roleNames): void { ?>
+    <section class="admin-task-section">
+        <header class="admin-task-heading"><h3><?= h($title) ?></h3><span class="task-total"><?= count($accounts) ?></span></header>
+        <p class="admin-task-note"><?= h($note) ?></p>
+        <?php if (!$accounts): ?><p class="task-clear">目前無待辦</p><?php else: ?>
+        <ul class="admin-task-list">
+        <?php foreach (array_slice($accounts, 0, 6) as $account): ?>
+            <li><a href="?view=accounts#account-<?= h($account['id']) ?>"><div><strong><?= h($account['username']) ?></strong><span><?= h($account['display_name']) ?> · <?= h($roleNames[$account['role']]) ?></span></div><span class="task-open">查看 <span aria-hidden="true">→</span></span></a></li>
+        <?php endforeach; ?>
+        </ul>
+        <?php if (count($accounts) > 6): ?><a class="text-link" href="?view=accounts">查看全部帳號</a><?php endif; endif; ?>
+    </section>
 <?php }
 
 function admin_ui_audit(array $entries, bool $preview = false): void {
@@ -51,15 +64,33 @@ function admin_ui_audit(array $entries, bool $preview = false): void {
 ui_page($user, $nav, $view, '');
 if ($view === 'overview'):
     $counts = array_count_values(array_column($data['accounts'], 'status'));
-    ui_stats([['啟用帳號', $counts['active'] ?? 0, '個'], ['待啟用帳號', $counts['pending'] ?? 0, '個'], ['停用帳號', $counts['disabled'] ?? 0, '個']]); ?>
-    <section class="panel"><?php ui_section('待啟用與待重設', 'accounts');
-        $pending = array_values(array_filter($data['accounts'], static fn($a) => $a['status'] === 'pending' || $a['reset_requested_at'] !== null));
-        if ($pending) admin_ui_accounts(array_slice($pending, 0, 6), $roleNames, $statusNames, $statusColors, true);
-        else ui_no_records('目前沒有待啟用或待重設的帳號。'); ?></section>
-    <section class="panel"><?php ui_section('近期管理紀錄', 'audit'); admin_ui_audit(array_slice($data['audit'], 0, 6), true); ?></section>
+    $pending = array_values(array_filter($data['accounts'], static fn($a) => $a['status'] === 'pending'));
+    $resets = array_values(array_filter($data['accounts'], static fn($a) => $a['reset_requested_at'] !== null));
+    $activeStaff = count(array_filter($data['employees'], static fn($p) => $p['employment_status'] === 'active'));
+    $roleCounts = array_count_values(array_column($data['accounts'], 'role')); ?>
+    <div class="admin-desk">
+        <section class="panel admin-primary">
+            <div class="panel-head"><div><h2>帳號待辦</h2><p class="section-caption">啟用與密碼重設進度</p></div><a class="text-link" href="?view=accounts">所有帳號 <span aria-hidden="true">→</span></a></div>
+            <div class="admin-task-grid">
+                <?php admin_ui_tasks($resets, '密碼重設', '由主機管理者提供重設連結', $roleNames);
+                admin_ui_tasks($pending, '等待本人啟用', '完成密碼設定後即可登入', $roleNames); ?>
+            </div>
+        </section>
+        <aside class="admin-side">
+            <section class="panel admin-account-summary"><div class="panel-head"><h2>帳號概況</h2><a class="text-link" href="?view=permissions">權限一覽</a></div>
+                <dl class="admin-summary-list"><div><dt>啟用</dt><dd><?= number_format($counts['active'] ?? 0) ?></dd></div><div><dt>待啟用</dt><dd><?= number_format($counts['pending'] ?? 0) ?></dd></div><div><dt>停用</dt><dd><?= number_format($counts['disabled'] ?? 0) ?></dd></div></dl>
+                <div class="admin-role-summary"><span>客戶 <?= number_format($roleCounts['client'] ?? 0) ?></span><span>倉儲 <?= number_format($roleCounts['employee'] ?? 0) ?></span><span>管理員 <?= number_format($roleCounts['admin'] ?? 0) ?></span></div>
+            </section>
+            <section class="panel admin-personnel-summary"><div class="panel-head"><h2>人員</h2><a class="text-link" href="?view=staff">開啟名冊 <span aria-hidden="true">→</span></a></div>
+                <dl class="admin-summary-list"><div><dt>在職</dt><dd><?= $activeStaff ?></dd></div><div><dt>離職</dt><dd><?= count($data['employees']) - $activeStaff ?></dd></div></dl>
+                <a class="button outline" href="?view=staff#staff-form">新增員工</a>
+            </section>
+        </aside>
+        <section class="panel admin-activity"><?php ui_section('近期管理紀錄', 'audit'); admin_ui_audit(array_slice($data['audit'], 0, 5), true); ?></section>
+    </div>
 <?php endif;
 if ($view === 'accounts'): ?>
-    <section class="panel"><?php ui_section('帳號清單'); ui_search($view, $q, '輸入帳號、員工或客戶名稱'); admin_ui_accounts($data['accounts'], $roleNames, $statusNames, $statusColors); ?></section>
+    <section class="panel account-register"><?php ui_section('帳號清單'); ui_search($view, $q, '輸入帳號、員工或客戶名稱'); admin_ui_accounts($data['accounts'], $roleNames, $statusNames, $statusColors); ?></section>
     <section class="panel" id="account-form" data-drawer <?= $accountInput ? 'data-open' : '' ?>><?php ui_section('新增帳號'); ?>
         <form class="field-grid panel-body" method="post" action="actions.php" id="account-create-form">
             <?php ui_fields('account_create'); ?>
@@ -107,7 +138,7 @@ if ($view === 'staff'): ?>
     <section class="panel"><?php ui_section('人員名冊'); ui_search($view, $q, '輸入員工姓名、職務或主管');
     if (!$data['employees']): ui_no_records($q === '' ? '尚無員工資料。' : '找不到符合條件的員工。'); else: ?>
         <div class="table-scroll" tabindex="0" role="region" aria-label="人員名冊"><table class="staff-table"><thead><tr><th scope="col">員工</th><th scope="col">職務</th><th scope="col">直屬主管</th><th scope="col">在職狀態</th><th scope="col">操作</th></tr></thead><tbody>
-        <?php foreach ($data['employees'] as $person): ?><tr><td><a class="record-title" href="?view=staff&amp;edit=<?= h($person['id']) ?>#staff-form"><?= h($person['name']) ?></a><small class="record-sub">員工 #<?= h($person['id']) ?></small></td><td><?= h($person['job_title']) ?></td><td><?= h($person['manager_name'] ?? '無') ?></td><td><span class="pill <?= $person['employment_status'] === 'active' ? 'green' : 'gray' ?>"><?= $person['employment_status'] === 'active' ? '在職' : '離職' ?></span></td><td><div class="row-actions"><a href="?view=staff&amp;edit=<?= h($person['id']) ?>#staff-form"><?= $person['is_admin'] ? '查看' : '編輯' ?></a><?php if (!$person['is_admin']) ui_delete('employee_delete', (int)$person['id'], $person['name']); ?></div></td></tr><?php endforeach; ?>
+        <?php foreach ($data['employees'] as $person): ?><tr><td><a class="record-title" href="?view=staff&amp;edit=<?= h($person['id']) ?>#staff-form"><?= h($person['name']) ?></a><small class="record-sub">員工 #<?= h($person['id']) ?></small></td><td><?= h($person['job_title']) ?></td><td data-label="直屬主管"><?= h($person['manager_name'] ?? '無') ?></td><td><span class="pill <?= $person['employment_status'] === 'active' ? 'green' : 'gray' ?>"><?= $person['employment_status'] === 'active' ? '在職' : '離職' ?></span></td><td><div class="row-actions"><a href="?view=staff&amp;edit=<?= h($person['id']) ?>#staff-form"><?= $person['is_admin'] ? '查看' : '編輯' ?></a><?php if (!$person['is_admin']) ui_delete('employee_delete', (int)$person['id'], $person['name']); ?></div></td></tr><?php endforeach; ?>
         </tbody></table></div><?php endif; ?>
     </section>
     <section class="panel" id="staff-form" data-drawer <?= $staffInput || $editId !== '' ? 'data-open' : '' ?>><?php ui_section($editing && $editing['is_admin'] ? '員工資料' : ($editId !== '' ? '編輯員工資料' : '新增員工'));

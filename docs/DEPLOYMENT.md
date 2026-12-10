@@ -132,20 +132,32 @@ umask 077
 
 ## 更新既有安裝
 
-先備份，再取得程式。只有 8 張表的舊版須先新增收發申請表；接著執行帳號管理 migration。請使用具建表及 CREATE ROUTINE 權限的資料庫管理帳號，網站帳號仍維持資料讀寫權限。
+本次桌面介面更新不變更資料表。已使用帳號管理版本的安裝，依前節完成備份後，從原專案目錄執行：
 
 ```sh
 git pull --ff-only
+./bin/production.sh up -d --build
+./bin/production.sh ps
+```
+
+保留 `.env.production`、原專案名稱與資料卷，帳號及業務資料會沿用。更新後重新整理網頁，分別確認工作台、庫存倉庫導覽、申請摘要及進出貨紀錄。若 `git pull` 提示有本機修改，先保存或處理修改，再更新。
+
+### 2026-11-26 前的舊版資料庫
+
+只有 8 張表的舊版須先新增收發申請表，再執行帳號管理 migration。請使用具建表及 CREATE ROUTINE 權限的資料庫管理帳號，網站帳號仍維持資料讀寫權限。備份並取得新版程式後，執行：
+
+```sh
 ./bin/production.sh stop proxy web
 # 僅供尚無 stock_requests 的舊版安裝：
 ./bin/production.sh exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot warehouse' < database/migrations/20261126-stock-requests.sql
+# 尚未升級帳號管理的安裝：
 ./bin/production.sh exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot warehouse' < database/migrations/20261126-account-management.sql
-./bin/production.sh up --build -d
+./bin/production.sh up -d --build
 ```
 
 帳號管理 migration 將 `hr` 角色改為 `admin`，保留原帳號名稱、密碼及業務資料；執行完成後移除臨時 procedure。既有員工的月薪先留空，原時薪保留供核對，不自動換算。新版 seed 的月薪為虛構示範數值，升級時不會套用到既有人員。
 
-更新時須保留資料卷，禁止重新匯入 seed。`stop` 與一般的 `down` 都會保留命名資料卷，執行時請省略移除資料卷的參數。變更資料庫密碼時，先由管理者修改既有 MySQL 帳號，再同步更新 `.env.production`。
+更新時保留資料卷，不重新匯入 seed。`stop` 與一般的 `down` 會保留命名資料卷；請勿加入 `-v`。變更資料庫密碼時，先由管理者修改既有 MySQL 帳號，再同步更新 `.env.production`。
 
 ## 其他 PHP 主機
 

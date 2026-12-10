@@ -2,7 +2,6 @@
 from backend_http import Browser
 from urllib.parse import urlsplit
 import sys
-import re
 import uuid
 
 
@@ -18,9 +17,7 @@ def run(base):
     assert name in saved.body and not any(name in cell for row in other.view('goods', q=name).rows for cell in row)
     assert name in client.view('goods', q=name).body
     own = client.view('goods', q=name)
-    ids = re.findall(r'view=goods&amp;edit=(\d+)#client-goods-form', own.body)
-    assert len(ids) == 1, ids
-    goods_id = ids[0]
+    goods_id = own.edit_id(name, 'goods', 'client-goods-form')
     for browser, action in [(employee, 'client_request_in'), (hr, 'request_complete'), (client, 'request_complete'), (client, 'goods_save')]:
         csrf = browser.view('overview').form('logout')['fields']['csrf']
         assert browser.fetch('actions.php', {'csrf': csrf, 'action': action}).status == 403

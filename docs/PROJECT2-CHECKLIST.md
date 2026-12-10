@@ -1,5 +1,7 @@
 # Project 2 展示與檢查
 
+[Demo 講解 PDF](demo/NEXUS-WMS-Demo.pdf) 提供啟動步驟、操作流程與講稿。以下按評分項目列出系統畫面與程式位置。
+
 ## 基本功能
 
 | 評分項目 | 系統實作 | 展示位置與程式 |
@@ -11,7 +13,7 @@
 | 修改 | 品項名稱、員工資料；出庫更新批次餘量 | 倉儲「貨物管理」、管理員「人員名冊」；[mutations.php](../app/mutations.php) |
 | 刪除 | 刪除無關聯的貨物或員工；已有歷史關聯者拒絕刪除 | 倉儲「貨物管理」、管理員「人員名冊」；[mutations.php](../app/mutations.php) |
 | 多表 JOIN | 批次查詢連接貨物、客戶、儲區與倉庫；收發紀錄再連接承辦員工 | 倉儲「庫存與收發」「進出貨紀錄」；[queries.php](../app/queries.php) |
-| SQL 聚合函數 | `SUM(quantity)` 加總品項餘量，`COUNT(*)` 計算累計批次 | 客戶「貨物品項」的「目前在庫」欄；[queries.php](../app/queries.php)、[client.php](../public/client.php) |
+| SQL 聚合函數 | `SUM(quantity)` 加總品項餘量，`COUNT(*)` 計算累計批次 | 客戶「貨物品項」的「在庫數量」與「累計批次」；[queries.php](../app/queries.php)、[client.php](../public/client.php) |
 
 聚合查詢先依 `goods_id` 彙總庫存，再用 `LEFT JOIN` 接回貨物。未入庫品項仍顯示 0；已出清批次列入累計批次數。客戶查詢保留公司範圍限制，同名品項不會合併計算。
 
@@ -25,10 +27,25 @@
 | 同時操作與重送保護 | 鎖定批次和待處理申請；兩次出庫不可超過餘量，同一申請只能完成一次 | `FOR UPDATE` 與 [requests_db.php](../tests/requests_db.php) |
 | 一次性帳號啟用 | 管理員建帳號，主機發行連結，本人設定密碼；過期、重發及重複使用皆受限制 | [accounts.php](../app/accounts.php)、[account.php](../bin/account.php) |
 | 管理紀錄 | 建帳號、啟停、重設及人員修改留下操作者、時間和對象 | 管理員「管理紀錄」；[accounts.php](../app/accounts.php) |
-| 表格與表單操作 | 搜尋、狀態篩選、分頁、側邊面板、出庫餘量預覽及未儲存提醒 | [public/assets](../public/assets) |
+| 桌面作業介面 | 待辦工作台、倉庫導覽、日期流水帳、申請清單與摘要同步；搜尋、狀態篩選、分頁、側邊面板及未儲存提醒 | [layout.php](../public/partials/layout.php)、[workflows.php](../public/partials/workflows.php)、[public/assets](../public/assets) |
 | 安裝與部署 | 空資料卷建表、本機示範版、HTTPS 部署、備份還原與舊版升級 | [部署流程](DEPLOYMENT.md)、[Docker 驗證](DOCKER-VERIFICATION.md) |
 
 展示時開啟對應畫面與程式碼。進階功能是否分開計分及實際分數，由助教依評分表判定。
+
+## 展示操作順序
+
+| 順序 | 畫面操作 | 對應評分項目 |
+| --- | --- | --- |
+| 1 | 開啟 `database/01-schema.sql`，指出 `goods`、`inventory`、`movements` 的主鍵與外鍵。 | 資料表數、主鍵、外鍵 |
+| 2 | `client` 在「貨物品項」建立品項，再編輯貨名，提出入庫 10 箱。 | 新增、修改 |
+| 3 | `employee` 在「收發工作台」受理申請；選 A-01，確認入庫。 | 新增多表、交易與關聯 |
+| 4 | 在「庫存與收發」左側選倉庫，搜尋貨名並開啟批次明細。 | 多表 JOIN |
+| 5 | `client` 對同一批次申請出庫 3 箱，`employee` 在「客戶申請」選取該列，核對右側摘要後完成出庫。 | 修改、餘量檢查、申請狀態 |
+| 6 | 「進出貨紀錄」搜尋貨名、選作業日期；客戶「貨物品項」應顯示餘量 7、累計 1 批。 | JOIN、SUM、COUNT |
+| 7 | 倉儲另建沒有申請或批次的臨時貨物，再刪除；嘗試刪除已有收發紀錄的品項會被拒絕。 | 刪除、關聯保護 |
+| 8 | `client2` 搜尋同一貨名；`hr` 查看帳號待辦、帳號管理與管理紀錄。 | 資料隔離、角色權限、帳號管理 |
+
+每次展示使用不同貨名，並記下本次申請編號與批號。助教查看程式時，從上表對應的頁面回到「基本功能」或「進階功能展示」的程式連結即可。
 
 ## 2026-12-03 本機驗證
 

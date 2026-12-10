@@ -1,0 +1,279 @@
+.login-page {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+    background: var(--surface);
+    line-break: strict;
+}
+
+.login-page .login-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+}
+
+.login-page .login-story {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 48px 64px;
+    border-right: 1px solid var(--line);
+    background: #f0f2f3;
+}
+
+.login-page .login-story > .brand {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.login-page .login-story-content {
+    width: 100%;
+    max-width: 560px;
+    margin: auto;
+    padding: 64px 0 32px;
+}
+
+.login-page .login-product-title {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(28px, 2.5vw, 36px);
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-wrap: balance;
+}
+
+.login-page .login-warehouse {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 32px;
+    filter: grayscale(1) brightness(.7);
+}
+
+.login-page .login-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 64px;
+}
+
+.login-page .login-panel-content {
+    width: 100%;
+    max-width: 360px;
+}
+
+.login-page #login-title {
+    margin: 0 0 40px;
+    color: var(--ink);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-wrap: balance;
+}
+
+.login-page .login-panel-content > .notice {
+    margin: 0 0 24px;
+}
+
+.login-page .login-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin: 0;
+}
+
+.login-page .login-form label,
+.login-page .password-group {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.login-page .login-form input {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid #bfc5cc;
+    border-radius: 8px;
+    color: var(--ink);
+    background: var(--surface);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    box-shadow: none;
+    transition: border-color 140ms ease-out;
+}
+
+.login-page .login-form input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+.login-page .login-form input:hover {
+    border-color: #8c949d;
+}
+
+.login-page .login-form input:focus-visible {
+    border-color: var(--focus);
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.login-page .password-field {
+    position: relative;
+    display: block;
+}
+
+.login-page .password-field input {
+    padding-right: 100px;
+}
+
+.login-page .password-toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 4px;
+    color: var(--muted);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    box-shadow: none;
+    cursor: pointer;
+    transition: color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.login-page .password-toggle:hover {
+    color: var(--ink);
+    background: var(--bg);
+}
+
+.login-page .login-form > .button {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    margin-top: 8px;
+    padding: 0 16px;
+    border: 1px solid var(--blue);
+    border-radius: 8px;
+    color: #fff;
+    background: var(--blue);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+    box-shadow: none;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.login-page .login-form > .button:hover {
+    border-color: #1946b4;
+    background: #1946b4;
+}
+
+.login-page button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+}
+
+@media (max-width: 1120px) {
+    .login-page .login-story {
+        padding: 40px;
+    }
+
+    .login-page .login-panel {
+        padding: 48px;
+    }
+}
+
+@media (max-width: 800px) {
+    .login-page .login-layout {
+        display: block;
+        width: 100%;
+        max-width: 488px;
+        margin: 0 auto;
+    }
+
+    .login-page .login-story {
+        padding: 40px 32px 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .login-page .login-story-content {
+        margin: 0;
+        padding: 32px 0 0;
+    }
+
+    .login-page .login-product-title {
+        color: var(--muted);
+        font-size: 16px;
+        font-weight: 400;
+    }
+
+    .login-page .login-warehouse {
+        display: none;
+    }
+
+    .login-page .login-panel {
+        display: block;
+        padding: 32px 32px 48px;
+    }
+
+    .login-page .login-panel-content {
+        max-width: none;
+    }
+
+    .login-page #login-title {
+        margin-bottom: 32px;
+    }
+
+    .login-page .login-form > .button {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 400px) {
+    .login-page .login-story {
+        padding: 32px 24px 0;
+    }
+
+    .login-page .login-panel {
+        padding: 32px 24px 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-page .login-form input,
+    .login-page .password-toggle,
+    .login-page .login-form > .button {
+        transition: none;
+    }
+}

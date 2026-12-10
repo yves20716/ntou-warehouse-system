@@ -6,20 +6,21 @@ function ui_text(string $key): string {
     return is_string($value) ? trim($value) : '';
 }
 
-function ui_head(string $title): void { ?>
+function ui_head(string $title, ?string $pageStylesheet = null): void { ?>
 <!doctype html>
 <html lang="zh-Hant-TW">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1c2b45">
+    <meta name="theme-color" content="#f5f6f7">
     <title><?= h($title) ?> ｜ NEXUS WMS</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="assets/styles.css?v=20261126d">
-    <link rel="stylesheet" href="assets/workspace.css?v=20261126e">
-    <script src="assets/app.js?v=20261126b" defer></script>
-    <script src="assets/table-tools.js?v=20261126e" defer></script>
-    <script src="assets/workbench.js?v=20261126c" defer></script>
+    <link rel="stylesheet" href="assets/styles.css?v=20261210b">
+    <link rel="stylesheet" href="assets/workspace.css?v=20261210b">
+    <?php if ($pageStylesheet !== null): ?><link rel="stylesheet" href="<?= h($pageStylesheet) ?>"><?php endif; ?>
+    <script src="assets/app.js?v=20261210b" defer></script>
+    <script src="assets/table-tools.js?v=20261210b" defer></script>
+    <script src="assets/workbench.js?v=20261210b" defer></script>
 </head>
 <body>
 <?php }
@@ -67,24 +68,27 @@ function ui_page(array $user, array $nav, string $view, string $subtitle): void 
     ui_head($title); ?>
 <a class="skip-link" href="#main">跳至主要內容</a>
 <div class="shell" data-role="<?= h($user['role']) ?>">
-    <header class="app-bar">
+    <header class="workspace-topbar">
         <a class="brand-home" href="?view=overview" aria-label="回到<?= h($role) ?>首頁"><?php ui_brand(); ?></a>
-        <span class="app-role"><?= h($role) ?></span>
-        <div class="account"><span class="account-name"><?= h($user['display_name']) ?></span><form method="post" action="actions.php"><?php ui_fields('logout'); ?><button class="logout-button" type="submit">登出</button></form></div>
+        <span class="workspace-product">公共倉儲管理系統</span>
+        <div class="account"><div class="account-identity"><span class="account-name"><?= h($user['display_name']) ?></span><span class="account-role"><?= h(['employee' => '倉儲員工', 'client' => '客戶', 'admin' => '管理員'][$user['role']]) ?></span></div><form method="post" action="actions.php"><?php ui_fields('logout'); ?><button class="logout-button" type="submit">登出</button></form></div>
     </header>
+    <div class="workspace-navigation"><span class="workspace-label"><?= h($role) ?></span>
     <nav class="workspace-nav" aria-label="<?= h($role) ?>導覽"><?php foreach ($nav as $key => $label): ?>
         <a href="?view=<?= h($key) ?>" <?= $key === $view ? 'aria-current="page"' : '' ?>><?php ui_nav_icon($key); ?><span><?= h($label) ?></span></a>
     <?php endforeach; ?></nav>
+    </div>
     <main id="main" class="main" data-view="<?= h($view) ?>">
         <header class="page-heading"><div><h1><?= h($title) ?></h1><?php if ($subtitle !== ''): ?><p><?= h($subtitle) ?></p><?php endif; ?></div>
         <div class="heading-actions">
         <?php if ($user['role'] === 'employee'): ?>
             <?php if ($view === 'goods'): ?><a class="button primary" href="?view=goods#goods-form">新增貨物</a>
-            <?php elseif ($view !== 'requests'): ?><a class="button" href="<?= $view === 'inventory' ? '#stock-out-form' : '?view=inventory#stock-out-form' ?>">登記出庫</a><a class="button primary" href="<?= $view === 'inventory' ? '#stock-in-form' : '?view=inventory#stock-in-form' ?>">登記入庫</a><?php endif; ?>
+            <?php elseif (in_array($view, ['overview', 'inventory'], true)): ?><a class="button" href="<?= $view === 'inventory' ? '#stock-out-form' : '?view=inventory#stock-out-form' ?>">登記出庫</a><a class="button primary" href="<?= $view === 'inventory' ? '#stock-in-form' : '?view=inventory#stock-in-form' ?>">登記入庫</a><?php elseif ($view === 'movements'): ?><a class="button" href="?view=inventory">查看庫存</a><?php endif; ?>
         <?php elseif ($user['role'] === 'admin'): ?>
             <?php if ($view === 'staff'): ?><a class="button primary" href="?view=staff#staff-form">新增員工</a>
             <?php elseif (in_array($view, ['overview', 'accounts'], true)): ?><a class="button primary" href="?view=accounts#account-form">新增帳號</a><?php endif; ?>
         <?php elseif ($view === 'goods'): ?><a class="button primary" href="?view=goods#client-goods-form">建立品項</a>
+        <?php elseif ($view === 'movements'): ?><a class="button" href="?view=inventory">查看庫存</a>
         <?php else: ?><a class="button" href="?view=inventory">選貨出庫</a><a class="button primary" href="?view=requests#request-in-form">申請入庫</a><?php endif; ?>
         </div></header>
         <?php ui_flash();
@@ -128,11 +132,11 @@ function ui_inventory(array $rows, bool $showClient, string $q = ''): void {
     if (!$rows) { ui_no_records($q === '' ? '尚無入庫批次。' : '找不到符合條件的批次。'); return; }
     $onInventory = ui_text('view') === 'inventory'; ?>
     <div class="table-scroll" tabindex="0" role="region" aria-label="庫存批次"><table class="inventory-table">
-    <thead><tr><th scope="col">貨物／批次</th><th scope="col">存放位置</th><th scope="col">剩餘數量</th><th scope="col">到倉日</th><th scope="col">操作</th></tr></thead>
+    <thead><tr><th scope="col">貨物／批次</th><th scope="col">存放位置</th><th scope="col" class="quantity-cell">剩餘數量</th><th scope="col">到倉日</th><th scope="col">操作</th></tr></thead>
     <tbody><?php foreach ($rows as $row): ?><tr>
         <td data-label="貨物"><a class="record-title" href="#lot-<?= h($row['id']) ?>"><?= h($row['goods_name']) ?></a><small class="record-sub">批次 #<?= h($row['id']) ?><?= $showClient ? ' · '.h($row['client_name']) : '' ?></small></td>
-        <td data-label="存放位置"><?= h($row['warehouse_name']) ?><small class="record-sub"><?= h($row['section_name']) ?></small></td>
-        <td data-label="剩餘數量"><strong class="balance"><?= number_format((int)$row['quantity']) ?></strong> <?= h($row['unit']) ?><small class="record-sub"><?= $row['status'] === 'depleted' ? '<span class="pill gray">已出清</span>' : '<span class="pill green">在庫</span>' ?></small></td>
+        <td data-label="存放位置"><?= h($row['warehouse_name']) ?><small class="record-sub"><span class="location-code"><?= h($row['section_name']) ?></span></small></td>
+        <td data-label="剩餘數量" class="quantity-cell"><strong class="balance"><?= number_format((int)$row['quantity']) ?></strong> <?= h($row['unit']) ?><small class="record-sub"><?= $row['status'] === 'depleted' ? '<span class="pill gray">已出清</span>' : '<span class="pill green">在庫</span>' ?></small></td>
         <td data-label="到倉日" class="num"><?= h(substr($row['arrival_date'], 0, 10)) ?></td>
         <td data-label="操作"><div class="row-actions"><a href="#lot-<?= h($row['id']) ?>">明細</a>
         <?php if ((int)$row['quantity'] > 0): ?>
@@ -142,18 +146,57 @@ function ui_inventory(array $rows, bool $showClient, string $q = ''): void {
     </tr><?php endforeach; ?></tbody></table></div>
 <?php }
 
+function ui_inventory_workspace(array $rows, bool $showClient, string $q, ?int $warehouseId, array $allInventory): void {
+    $locations = [];
+    foreach ($allInventory as $lot) {
+        $id = (int)$lot['warehouse_id'];
+        $locations[$id] ??= ['name' => $lot['warehouse_name'], 'lots' => 0, 'sections' => []];
+        if ((int)$lot['quantity'] > 0) {
+            $locations[$id]['lots']++;
+            $locations[$id]['sections'][$lot['section_id']] = $lot['section_name'];
+        }
+    }
+    $activeCount = count(array_filter($allInventory, static fn($r) => (int)$r['quantity'] > 0)); ?>
+    <div class="inventory-workspace">
+        <aside class="location-browser" aria-label="選擇倉庫">
+            <div class="location-browser-head"><h2>存放位置</h2><span><?= count($locations) ?> 座倉庫</span></div>
+            <a class="location-option" href="?view=inventory<?= $q !== '' ? '&amp;q='.rawurlencode($q) : '' ?>" <?= $warehouseId === null ? 'aria-current="true"' : '' ?>><span>全部倉庫</span><strong><?= $activeCount ?><small> 批在庫</small></strong></a>
+            <?php foreach ($locations as $id => $location): ?>
+            <a class="location-option" href="?view=inventory&amp;warehouse=<?= $id ?><?= $q !== '' ? '&amp;q='.rawurlencode($q) : '' ?>" <?= $warehouseId === $id ? 'aria-current="true"' : '' ?>>
+                <span class="location-option-code">WH / <?= str_pad((string)$id, 2, '0', STR_PAD_LEFT) ?></span><span><?= h($location['name']) ?></span><strong><?= $location['lots'] ?><small> 批在庫</small></strong>
+                <span class="location-tags"><?php foreach ($location['sections'] as $section): ?><span><?= h($section) ?></span><?php endforeach; ?></span>
+            </a><?php endforeach; ?>
+        </aside>
+        <section class="panel inventory-ledger"><?php ui_section($warehouseId === null ? '全部庫存批次' : ($locations[$warehouseId]['name'] ?? '庫存批次')); ui_search('inventory', $q, '搜尋貨名、批號或儲區', $warehouseId); ui_inventory($rows, $showClient, $q); ?></section>
+    </div>
+<?php }
+
 function ui_movements(array $rows, bool $showClient, string $q = ''): void {
-    if (!$rows) { ui_no_records($q === '' ? '尚無進出貨紀錄。' : '找不到符合搜尋條件的進出貨紀錄。'); return; } ?>
-    <div class="table-scroll" tabindex="0" role="region" aria-label="進出貨明細"><table><thead><tr>
-    <th scope="col">時間</th><th scope="col">作業</th><th scope="col">貨物／批號</th><?php if ($showClient): ?><th scope="col">客戶</th><?php endif; ?><th scope="col">倉庫／儲區</th><th scope="col">數量</th><?php if ($showClient): ?><th scope="col">承辦員工</th><?php endif; ?>
+    if (!$rows) { ui_no_records($q === '' ? '尚無進出貨紀錄。' : '找不到符合搜尋條件的進出貨紀錄。'); return; }
+    $inCount = count(array_filter($rows, static fn($r) => $r['type'] === 'in'));
+    $dates = [];
+    foreach ($rows as $row) { $date = substr($row['moved_at'], 0, 10); $dates[$date] = ($dates[$date] ?? 0) + 1; }
+    ?>
+    <div class="movement-workspace">
+    <aside class="movement-index" aria-label="進出貨紀錄摘要">
+        <div class="ledger-caption"><?= $q === '' ? '全部紀錄' : '搜尋結果' ?></div><div class="ledger-total"><?= number_format(count($rows)) ?><small> 筆收發</small></div>
+        <div class="movement-totals"><div><span class="incoming">入庫</span><b><?= $inCount ?></b></div><div><span class="outgoing">出庫</span><b><?= count($rows) - $inCount ?></b></div></div>
+        <h3>作業日期</h3><div class="date-index" role="group" aria-label="依日期篩選"><button type="button" data-ledger-date="" aria-pressed="true">全部日期<span><?= count($rows) ?></span></button>
+        <?php foreach ($dates as $date => $count): ?><button type="button" data-ledger-date="<?= h($date) ?>" aria-pressed="false"><?= h($date) ?><span><?= $count ?></span></button><?php endforeach; ?></div>
+    </aside>
+    <div class="movement-ledger">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="進出貨明細"><table class="movement-table"><thead><tr>
+    <th scope="col">貨物／批次</th><th scope="col">作業</th><th scope="col" class="quantity-cell">異動數量</th><th scope="col">作業位置</th><th scope="col">時間<?= $showClient ? '／承辦人' : '' ?></th><th scope="col">單號</th>
     </tr></thead><tbody>
-    <?php foreach ($rows as $row): ?><tr>
-    <td class="num"><?= h(substr($row['moved_at'], 0, 16)) ?></td><td><?= $row['type'] === 'in' ? '<span class="pill green">入庫</span>' : '<span class="pill amber">出庫</span>' ?></td>
-    <td><?= h($row['goods_name']) ?> <span class="muted">#<?= h($row['stock_id']) ?></span></td>
-    <?php if ($showClient): ?><td><?= h($row['client_name']) ?></td><?php endif; ?>
-    <td><?= h($row['warehouse_name']) ?>／<?= h($row['section_name']) ?></td><td class="num"><?= number_format((int)$row['quantity']) ?> <?= h($row['unit']) ?></td>
-    <?php if ($showClient): ?><td><?= h($row['employee_name']) ?></td><?php endif; ?></tr>
+    <?php foreach ($rows as $row): ?><tr data-ledger-row-date="<?= h(substr($row['moved_at'], 0, 10)) ?>">
+    <td><strong><?= h($row['goods_name']) ?></strong><small class="record-sub">批次 #<?= h($row['stock_id']) ?><?= $showClient ? ' · '.h($row['client_name']) : '' ?></small></td>
+    <td><?= $row['type'] === 'in' ? '<span class="pill green">入庫</span>' : '<span class="pill amber">出庫</span>' ?></td>
+    <td class="quantity-cell"><strong class="movement-quantity <?= $row['type'] === 'in' ? 'incoming' : 'outgoing' ?>"><?= $row['type'] === 'in' ? '+' : '−' ?><?= number_format((int)$row['quantity']) ?></strong><small class="record-sub"><?= h($row['unit']) ?></small></td>
+    <td><span class="location-code"><?= h($row['section_name']) ?></span><small class="record-sub"><?= h($row['warehouse_name']) ?></small></td>
+    <td><time class="num" datetime="<?= h(str_replace(' ', 'T', $row['moved_at'])) ?>"><?= h(substr($row['moved_at'], 0, 16)) ?></time><?php if ($showClient): ?><small class="record-sub"><?= h($row['employee_name']) ?></small><?php endif; ?></td>
+    <td class="ref">#<?= h($row['id']) ?></td></tr>
     <?php endforeach; ?></tbody></table></div>
+    </div></div>
 <?php }
 
 function ui_delete(string $action, int $id, string $name): void { ?>

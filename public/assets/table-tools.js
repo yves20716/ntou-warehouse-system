@@ -19,8 +19,17 @@
             : label === '人員名冊' ? ['全部', '在職', '離職'] : [];
         const limit = isPreview ? rows.length : pageSize;
         const records = rows.map((row) => ({ row, status: row.querySelector('.pill')?.textContent.trim() ?? '' }));
-        let selected = '全部';
+        const requestedStatus = new URLSearchParams(location.search).get('status');
+        const requestStatuses = { pending: '待處理', completed: '已完成', rejected: '未受理', cancelled: '已取消' };
+        let selected = label === '收發申請' && !isPreview ? (requestStatuses[requestedStatus] ?? '全部') : '全部';
+        let selectedDate = '';
         let page = 1;
+        const dateButtons = [...(region.closest('.movement-workspace')?.querySelectorAll('[data-ledger-date]') ?? [])];
+        for (const button of dateButtons) button.addEventListener('click', () => {
+            selectedDate = button.dataset.ledgerDate;
+            page = 1;
+            render();
+        });
 
         const tools = document.createElement('div');
         tools.className = 'table-tools';
@@ -92,7 +101,7 @@
         region.before(tools, empty);
 
         function render() {
-            const matching = records.filter((record) => selected === '全部' || record.status === selected);
+            const matching = records.filter((record) => (selected === '全部' || record.status === selected) && (!selectedDate || record.row.dataset.ledgerRowDate === selectedDate));
             const pages = Math.max(1, Math.ceil(matching.length / limit));
             page = Math.max(1, Math.min(page, pages));
             const start = (page - 1) * limit;
@@ -104,11 +113,13 @@
                 }
             }
             for (const [button, choice] of filters) button.setAttribute('aria-pressed', String(choice === selected));
+            for (const button of dateButtons) button.setAttribute('aria-pressed', String(button.dataset.ledgerDate === selectedDate));
             const end = Math.min(start + limit, matching.length);
             count.textContent = matching.length
                 ? (isPreview ? `顯示 ${matching.length} 筆資料` : pages > 1 ? `顯示 ${start + 1}–${end} 筆，共 ${matching.length} 筆` : `共 ${matching.length} 筆`)
                 : '共 0 筆';
             if (selected !== '全部') count.textContent += ` · ${selected}`;
+            if (selectedDate) count.textContent += ` · ${selectedDate}`;
             pagination.hidden = pages <= 1;
             previous.disabled = page <= 1;
             next.disabled = page >= pages;
@@ -119,6 +130,8 @@
             emptyMessage.textContent = label === '庫存批次'
                 ? `目前沒有${selected}的批次。` : label === '收發申請' ? `目前沒有${selected}的申請。` : label === '帳號清單' ? `沒有${selected}的帳號。`
                 : label === '人員名冊' ? `沒有${selected}員工。` : `目前沒有${selected}紀錄。`;
+            if (selectedDate && !matching.length) emptyMessage.textContent = '這個日期沒有符合條件的紀錄。';
+            region.dispatchEvent(new CustomEvent('table:render', { bubbles: true }));
         }
 
         render();

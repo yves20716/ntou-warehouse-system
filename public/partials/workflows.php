@@ -5,14 +5,17 @@ function request_label(string $status): string {
     return ['pending' => '待處理', 'completed' => '已完成', 'rejected' => '未受理', 'cancelled' => '已取消'][$status] ?? $status;
 }
 
-function ui_request_list(array $requests, bool $employee, bool $preview = false): void { ?>
-    <section class="panel request-list">
-        <?php ui_section($preview ? ($employee ? '待處理申請' : '我的申請') : '收發申請', $preview ? 'requests' : null); ?>
+function ui_request_list(array $requests, bool $employee, bool $preview = false): void {
+    $inspect = !$preview && count($requests) > 0;
+    ?>
+    <div class="request-workspace" <?= $inspect ? 'data-request-workspace' : '' ?>>
+    <section class="panel request-list request-master">
+        <?php if ($preview): ?><div class="queue-list-heading"><span><?= $employee ? '待處理申請' : '最近申請' ?></span><a class="text-link" href="?view=requests">查看全部申請 →</a></div><?php else: ui_section('收發申請'); endif; ?>
         <?php if (!$requests): ?><div class="quiet-empty"><h3><?= $employee ? '目前沒有待處理申請' : '目前沒有收發申請' ?></h3><?php if (!$employee): ?><a class="text-link" href="?view=requests#request-in-form">申請入庫 →</a><?php endif; ?></div>
         <?php else: ?>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="收發申請"><table class="request-table"><thead><tr><th scope="col">申請內容</th><th scope="col"><?= $employee ? '客戶' : '送出時間' ?></th><th scope="col">進度</th><th scope="col">操作</th></tr></thead><tbody>
-            <?php foreach ($requests as $r): ?><tr>
-            <td data-label="申請內容"><a class="record-title" href="#request-<?= h($r['id']) ?>"><?= h($r['goods_name']) ?></a><small class="record-sub"><span class="direction <?= $r['type'] === 'in' ? 'incoming' : 'outgoing' ?>"><?= $r['type'] === 'in' ? '↙ 入庫' : '↗ 出庫' ?></span> <?= number_format((int)$r['quantity']) ?> <?= h($r['unit']) ?> <span class="muted">· #<?= h($r['id']) ?></span></small></td>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="收發申請"><table class="request-table"><thead><tr><th scope="col">貨物與申請</th><th scope="col"><?= $employee ? '客戶／送出時間' : '送出時間' ?></th><th scope="col">進度</th><th scope="col">操作</th></tr></thead><tbody>
+            <?php foreach ($requests as $r): ?><tr data-request-id="<?= h($r['id']) ?>">
+            <td data-label="申請內容"><?php if ($inspect): ?><button class="request-select record-title" type="button" data-request-select="<?= h($r['id']) ?>" aria-pressed="false" aria-controls="request-preview-<?= h($r['id']) ?>"><?= h($r['goods_name']) ?></button><?php else: ?><a class="record-title" href="#request-<?= h($r['id']) ?>"><?= h($r['goods_name']) ?></a><?php endif; ?><small class="record-sub"><span class="direction <?= $r['type'] === 'in' ? 'incoming' : 'outgoing' ?>"><?= $r['type'] === 'in' ? '入庫' : '出庫' ?></span> <?= number_format((int)$r['quantity']) ?> <?= h($r['unit']) ?> <span class="muted">· #<?= h($r['id']) ?></span></small></td>
             <td data-label="<?= $employee ? '客戶' : '送出時間' ?>"><?php if ($employee): ?><?= h($r['client_name']) ?><small class="record-sub"><?= h(substr($r['created_at'], 0, 16)) ?></small><?php else: ?><?= h(substr($r['created_at'], 0, 16)) ?><?php endif; ?></td>
             <td data-label="進度"><span class="pill <?= $r['status'] === 'pending' ? 'amber' : ($r['status'] === 'completed' ? 'green' : 'gray') ?>"><?= h(request_label($r['status'])) ?></span></td>
             <td data-label="操作"><a class="batch-action" href="#request-<?= h($r['id']) ?>"><?= $employee && $r['status'] === 'pending' ? '處理申請 →' : '查看明細 →' ?></a></td>
@@ -20,6 +23,27 @@ function ui_request_list(array $requests, bool $employee, bool $preview = false)
         </tbody></table></div>
         <?php endif; ?>
     </section>
+    <?php if ($inspect): ?>
+    <aside class="request-inspector" aria-label="申請摘要" hidden>
+        <div class="inspector-heading"><h2>申請摘要</h2><span data-request-position aria-live="polite"></span></div>
+        <?php foreach ($requests as $r): ?>
+        <section class="request-preview" id="request-preview-<?= h($r['id']) ?>" data-request-preview="<?= h($r['id']) ?>" aria-labelledby="request-preview-title-<?= h($r['id']) ?>" hidden>
+            <div class="request-preview-meta"><span class="ref">申請 #<?= h($r['id']) ?></span><span class="direction <?= $r['type'] === 'in' ? 'incoming' : 'outgoing' ?>"><?= $r['type'] === 'in' ? '入庫' : '出庫' ?></span></div>
+            <h3 id="request-preview-title-<?= h($r['id']) ?>"><?= h($r['goods_name']) ?></h3>
+            <div class="request-preview-quantity"><strong><?= number_format((int)$r['quantity']) ?></strong><span><?= h($r['unit']) ?></span></div>
+            <dl class="detail-facts"><div><dt>狀態</dt><dd><?= h(request_label($r['status'])) ?></dd></div><div><dt>客戶</dt><dd><?= h($r['client_name']) ?></dd></div><div><dt>送出時間</dt><dd><?= h(substr($r['created_at'], 0, 16)) ?></dd></div>
+            <?php if ($r['stock_id']): ?><div><dt>指定批次</dt><dd>#<?= h($r['stock_id']) ?></dd></div><div><dt>存放位置</dt><dd><?= h($r['warehouse_name']) ?>／<?= h($r['section_name']) ?></dd></div><div><dt>目前庫存</dt><dd><?= number_format((int)$r['current_quantity']) ?> <?= h($r['unit']) ?></dd></div><?php endif; ?>
+            <?php if ($r['handled_at']): ?><div><dt>處理時間</dt><dd><?= h(substr($r['handled_at'], 0, 16)) ?></dd></div><?php endif; ?>
+            <?php if ($r['employee_name']): ?><div><dt>承辦員工</dt><dd><?= h($r['employee_name']) ?></dd></div><?php endif; ?>
+            <?php if ($r['result_stock_id']): ?><div><dt>收發批次</dt><dd>#<?= h($r['result_stock_id']) ?></dd></div><?php endif; ?></dl>
+            <?php if ($r['response_note']): ?><p class="response-note"><?= h($r['response_note']) ?></p><?php endif; ?>
+            <a class="button <?= $employee && $r['status'] === 'pending' ? 'primary' : 'outline' ?>" href="#request-<?= h($r['id']) ?>"><?= $employee && $r['status'] === 'pending' ? '處理這筆申請' : '查看完整明細' ?></a>
+        </section>
+        <?php endforeach; ?>
+        <p class="inspector-empty" data-request-empty hidden>沒有符合條件的申請</p>
+    </aside>
+    <?php endif; ?>
+    </div>
 <?php }
 
 function ui_request_details(array $requests, array $sections, bool $employee, array $formInputs = []): void {
@@ -74,21 +98,45 @@ function ui_activity_rail(array $movements): void { ?>
     <ol class="activity-feed"><?php foreach (array_slice($movements, 0, 5) as $m): ?><li><div class="activity-meta"><span class="direction <?= $m['type'] === 'in' ? 'incoming' : 'outgoing' ?>"><?= $m['type'] === 'in' ? '↙ 入庫' : '↗ 出庫' ?></span><time><?= h(substr($m['moved_at'], 5, 11)) ?></time></div><strong><?= h($m['goods_name']) ?></strong><div class="activity-bottom"><span><?= h($m['warehouse_name']) ?>／<?= h($m['section_name']) ?></span><b><?= number_format((int)$m['quantity']) ?> <?= h($m['unit']) ?></b></div></li><?php endforeach; ?></ol></aside>
 <?php }
 
+function ui_stock_ledger(array $inventory): void {
+    $warehouses = [];
+    foreach ($inventory as $lot) {
+        if ((int)$lot['quantity'] <= 0) continue;
+        $id = (int)$lot['warehouse_id'];
+        if (!isset($warehouses[$id])) $warehouses[$id] = ['name' => $lot['warehouse_name'], 'lots' => 0, 'units' => []];
+        $warehouses[$id]['lots']++;
+        $warehouses[$id]['units'][$lot['unit']] = ($warehouses[$id]['units'][$lot['unit']] ?? 0) + (int)$lot['quantity'];
+    }
+    ?>
+    <section class="stock-ledger"><div class="rail-heading"><h2>在庫分布</h2><a href="?view=inventory">全部批次 →</a></div>
+        <?php if (!$warehouses): ?><p class="quiet-empty">目前沒有在庫貨物</p><?php endif; ?>
+        <?php foreach ($warehouses as $id => $warehouse): ?><a class="stock-ledger-row" href="?view=inventory&amp;warehouse=<?= $id ?>"><div><strong><?= h($warehouse['name']) ?></strong><span><?= $warehouse['lots'] ?> 批在庫</span></div><div class="stock-ledger-quantities"><?php foreach ($warehouse['units'] as $unit => $quantity): ?><span><b><?= number_format($quantity) ?></b> <?= h($unit) ?></span><?php endforeach; ?></div></a><?php endforeach; ?>
+    </section>
+<?php }
+
 function ui_workbench(array $data, array $requests, bool $employee): void {
     $pending = array_values(array_filter($requests, fn($r) => $r['status'] === 'pending'));
-    $positive = array_filter($data['inventory'], fn($r) => (int)$r['quantity'] > 0);
+    usort($pending, static fn($a, $b) => strcmp($a['created_at'], $b['created_at']) ?: ((int)$a['id'] <=> (int)$b['id']));
+    $pendingIn = count(array_filter($pending, fn($r) => $r['type'] === 'in'));
+    $pendingOut = count($pending) - $pendingIn;
+    $positive = array_values(array_filter($data['inventory'], fn($r) => (int)$r['quantity'] > 0));
+    $queue = array_slice($employee ? $pending : $requests, 0, 6);
     ?>
-    <div class="work-context">
-        <a class="context-stat" href="?view=requests"><span>待處理申請</span><b><?= count($pending) ?> <small>筆</small></b></a>
-        <a class="context-stat" href="?view=inventory"><span>在庫批次</span><b><?= count($positive) ?> <small>批</small></b></a>
-        <a class="context-stat" href="?view=goods"><span>貨物品項</span><b><?= count($data['goods']) ?> <small>項</small></b></a>
+    <div class="operation-workbench">
+        <div class="operation-main">
+            <section class="operation-queue">
+                <div class="operation-queue-head"><div><h2><?= $employee ? '待辦收發' : '我的收發' ?></h2><span><?= $employee ? '客戶申請' : '等待倉儲處理' ?></span></div><div class="operation-counts"><div class="operation-count incoming"><span>待入庫</span><strong><?= $pendingIn ?></strong></div><div class="operation-count outgoing"><span>待出庫</span><strong><?= $pendingOut ?></strong></div></div></div>
+                <?php ui_request_list($queue, $employee, true); ?>
+            </section>
+            <section class="panel workbench-stock"><div class="panel-head"><h2><?= $employee ? '庫存查詢' : '我的庫存' ?></h2><a class="text-link" href="?view=inventory">全部 <?= count($positive) ?> 批 →</a></div>
+                <?php ui_search('inventory', '', '找貨名、批號或儲區'); ui_inventory(array_slice($positive, 0, 4), $employee); ?>
+            </section>
+        </div>
+        <aside class="operation-aside">
+            <section class="operation-shortcuts"><h2><?= $employee ? '直接收發' : '新增申請' ?></h2><a class="button primary" href="<?= $employee ? '?view=inventory#stock-in-form' : '?view=requests#request-in-form' ?>"><?= $employee ? '登記入庫' : '申請入庫' ?><span aria-hidden="true">↙</span></a><a class="button outline" href="<?= $employee ? '?view=inventory#stock-out-form' : '?view=inventory' ?>"><?= $employee ? '登記出庫' : '選貨出庫' ?><span aria-hidden="true">↗</span></a><a class="text-link" href="<?= $employee ? '?view=goods#goods-form' : '?view=goods#client-goods-form' ?>"><?= $employee ? '新增貨物品項' : '建立貨物品項' ?> →</a></section>
+            <?php ui_stock_ledger($data['inventory']); ui_activity_rail($data['movements']); ?>
+            <a class="workbench-goods-link" href="?view=goods">已建檔 <?= count($data['goods']) ?> 項貨物 <span aria-hidden="true">→</span></a>
+        </aside>
     </div>
-    <div class="workbench-grid"><div>
-        <?php if (($employee && !$pending) || (!$employee && !$requests)): ?><div class="queue-clear"><span><?= $employee ? '目前沒有待處理申請' : '尚無收發申請' ?></span><a href="?view=requests">查看申請 →</a></div>
-        <?php else: ui_request_list(array_slice($employee ? $pending : $requests, 0, 5), $employee, true); endif; ?>
-        <section class="panel"><div class="panel-head"><div><h2><?= $employee ? '查找庫存' : '我的庫存' ?></h2></div><a class="text-link" href="?view=inventory">全部批次 →</a></div>
-            <?php ui_search('inventory', '', '找貨名、批號或儲區'); ui_inventory(array_slice(array_values($positive), 0, 5), $employee); ?>
-        </section>
-    </div><?php ui_activity_rail($data['movements']); ?></div>
-    <?php ui_request_details(array_slice($employee ? $pending : $requests, 0, 5), $data['sections'], $employee); ui_lot_details(array_slice(array_values($positive), 0, 5), $data['movements']);
+    <?php ui_request_details($queue, $data['sections'], $employee); ui_lot_details(array_slice($positive, 0, 4), $data['movements']);
 }

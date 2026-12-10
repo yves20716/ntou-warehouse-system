@@ -36,10 +36,10 @@ if ($view === 'goods'): ?>
     <section class="panel">
         <?php ui_section('貨物清單'); ui_search($view, $q, '輸入貨物或客戶名稱');
         if (!$data['goods']): ui_no_records($q === '' ? '尚無貨物品項。' : '找不到符合條件的貨物。'); else: ?>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="貨物清單"><table>
-            <thead><tr><th scope="col">貨物編號</th><th scope="col">貨物名稱</th><th scope="col">所屬客戶</th><th scope="col">計量單位</th><th scope="col">操作</th></tr></thead>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="貨物清單"><table class="goods-table">
+            <thead><tr><th scope="col">貨物品項</th><th scope="col">所屬客戶</th><th scope="col" class="quantity-cell">目前庫存</th><th scope="col">入庫批次</th><th scope="col">操作</th></tr></thead>
             <tbody><?php foreach ($data['goods'] as $item): ?><tr>
-                <td class="ref">#<?= h($item['id']) ?></td><td><?= h($item['name']) ?></td><td><?= h($item['client_name']) ?></td><td><?= h($item['unit']) ?></td>
+                <td data-label="貨物名稱"><strong><?= h($item['name']) ?></strong><small class="record-sub">品項 #<?= h($item['id']) ?></small></td><td data-label="所屬客戶"><?= h($item['client_name']) ?></td><td class="quantity-cell"><strong class="balance"><?= number_format((int)$item['total_quantity']) ?></strong> <?= h($item['unit']) ?></td><td><?= number_format((int)$item['batch_count']) ?> 批</td>
                 <td><div class="row-actions"><a href="?view=goods&amp;edit=<?= h($item['id']) ?>#goods-form">編輯</a><?php ui_delete('goods_delete', (int)$item['id'], $item['name']); ?></div></td>
             </tr><?php endforeach; ?></tbody>
         </table></div><?php endif; ?>
@@ -65,9 +65,7 @@ if ($view === 'goods'): ?>
     </section>
 <?php endif;
 if ($view === 'inventory'): ?>
-    <section class="panel"><?php ui_section('庫存批次', $view === 'overview' ? 'inventory' : null);
-        if ($view === 'inventory') ui_search($view, $q, '輸入貨名、批號或儲區', $warehouseId);
-        ui_inventory($view === 'overview' ? array_slice($data['inventory'], 0, 5) : $data['inventory'], true, $q); ?></section>
+    <?php ui_inventory_workspace($data['inventory'], true, $q, $warehouseId, ($q === '' && $warehouseId === null ? $data : dashboard_data())['inventory']); ?>
 <?php endif;
 if ($view === 'inventory'):
     $options = $q === '' && $warehouseId === null ? $data : dashboard_data();
