@@ -2,6 +2,10 @@
 
 ## 2026-12-10 桌面介面更新
 
+新版程式 `e5c5645fe5dcd97d8c6f49349ca4c49fb6e4652f` 已在 GitHub Actions 的 Ubuntu 24.04 amd64、arm64 完成全新建置。本機示範版與 HTTPS 部署版的收發、帳號管理、備份還原、舊版升級及資料持久化檢查均通過。
+
+[本次完整執行紀錄](https://github.com/yves20716/ntou-warehouse-system/actions/runs/48479354693)
+
 在 macOS Apple Silicon 的 Docker Desktop，以獨立 Compose 專案及全新資料卷建置新版。Docker Engine 為 `29.10.1`（arm64），Compose 為 `5.8.1`。
 
 | 檢查 | 實際結果 |
@@ -15,7 +19,7 @@
 | 本機備份與升級 | README 的 `MYSQL_USER`／`MYSQL_PASSWORD` 備份及 migration 指令執行成功 |
 | 舊版資料 | 從八表升級為十一表，兩份 migration 各重跑一次；原有 6 筆異動與庫存總量 158 保留，`hr` 角色轉為 `admin`，既有月薪維持 NULL |
 
-`docker_smoke.py` 已配合新版表格調整欄位與編輯連結定位，保留原有業務斷言。本次本機驗證使用 `compose.yaml`；跨架構及 HTTPS 部署版的紀錄如下。
+`docker_smoke.py` 已配合新版表格調整欄位與編輯連結定位，保留原有業務斷言。macOS 本機驗證使用 `compose.yaml`；GitHub Actions 另驗證 `compose.production.yaml`。歷次測試範圍如下。
 
 ## 2026-12-03 跨架構與部署驗證
 
