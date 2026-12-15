@@ -4,6 +4,7 @@ from backend_http import Page
 import hashlib
 import json
 import os
+import re
 import secrets
 import ssl
 import subprocess
@@ -38,7 +39,73 @@ def scalar(compose, sql):
 def check_schema(compose):
     assert scalar(compose, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()') == 11
     assert scalar(compose, "SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY'") == 18
+    assert [r['Field'] for r in query(compose, 'SHOW COLUMNS FROM account_tokens')] == TOKEN_COLUMNS
     print('PASS live MySQL schema: 11 tables, 18 foreign keys', flush=True)
+
+
+TOKEN_COLUMNS = ['id', 'user_id', 'token_hash', 'purpose', 'auth_version', 'used_at', 'created_at']
+
+
+def token_upgrade_sql():
+    """Run only on the disposable eight-table fixture after both 20261126 migrations."""
+    migration = (ROOT / 'database/migrations/20261216-token-lifetime.sql').read_text()
+    # Evaluate the actual PHP predicate with a frozen MySQL clock.
+    source = (ROOT / 'app/accounts.php').read_text()
+    predicate = re.search(r"SELECT \*, (created_at .*?) AS unexpired", source, re.S).group(1)
+    columns = ','.join(TOKEN_COLUMNS)
+    return f"""
+SET time_zone='+08:00';
+SET timestamp=1800000000;
+CREATE TABLE lifetime_checks (ok INT NOT NULL CHECK (ok=1));
+INSERT INTO lifetime_checks SELECT GROUP_CONCAT(column_name ORDER BY ordinal_position)='{columns}'
+  FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_tokens';
+INSERT INTO users (username,password_hash,role,client_id,status,password_set_at)
+  SELECT 'samplepending','NO_LOGIN','client',MIN(id),'pending',NULL FROM clients;
+SET @pending=LAST_INSERT_ID();
+SELECT id,auth_version,employee_id INTO @staff,@staff_version,@worker
+  FROM users WHERE role='employee' ORDER BY id LIMIT 1;
+UPDATE employees SET employment_status='inactive' WHERE id=@worker;
+CREATE TABLE original_users AS SELECT * FROM users;
+SELECT MIN(id) INTO @uid FROM users WHERE role='client';
+SELECT auth_version INTO @version FROM users WHERE id=@uid;
+ALTER TABLE account_tokens ADD expires_at DATETIME NOT NULL AFTER auth_version;
+INSERT INTO account_tokens (user_id,token_hash,purpose,auth_version,created_at,expires_at,used_at)
+SELECT @uid,SHA2(n,256),'reset',@version+(n=6),CURRENT_TIMESTAMP - INTERVAL age_s SECOND,
+       CURRENT_TIMESTAMP + INTERVAL remaining_s SECOND,IF(n=5,CURRENT_TIMESTAMP-INTERVAL 3 SECOND,NULL)
+FROM (
+    SELECT 1 n,1799 age_s,1 remaining_s UNION ALL
+    SELECT 2,1800,0 UNION ALL SELECT 3,1801,-1 UNION ALL
+    SELECT 4,10,60 UNION ALL SELECT 5,10,1790 UNION ALL
+    SELECT 6,10,1790 UNION ALL SELECT 7,10,-1 UNION ALL
+    SELECT 8,-1,1801 UNION ALL SELECT 9,10,3600
+) cases_to_check;
+INSERT INTO account_tokens (user_id,token_hash,purpose,auth_version,expires_at)
+VALUES (@pending,SHA2(10,256),'activate',1,CURRENT_TIMESTAMP + INTERVAL 30 MINUTE),
+       (@uid,SHA2(11,256),'activate',@version,CURRENT_TIMESTAMP + INTERVAL 30 MINUTE),
+       (@staff,SHA2(12,256),'reset',@staff_version,CURRENT_TIMESTAMP + INTERVAL 30 MINUTE),
+       (@pending,SHA2(13,256),'reset',1,CURRENT_TIMESTAMP + INTERVAL 30 MINUTE);
+CREATE TABLE original_tokens AS SELECT {columns} FROM account_tokens;
+{migration}
+{migration}
+INSERT INTO lifetime_checks SELECT GROUP_CONCAT(column_name ORDER BY ordinal_position)='{columns}'
+  FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_tokens';
+INSERT INTO lifetime_checks SELECT COUNT(*)=13 AND SUM(used_at IS NULL)=3
+  AND SUM(used_at IS NULL AND token_hash IN (SHA2(1,256),SHA2(9,256),SHA2(10,256)))=3
+  AND SUM(token_hash=SHA2(5,256) AND used_at=CURRENT_TIMESTAMP-INTERVAL 3 SECOND)=1
+  FROM account_tokens;
+INSERT INTO lifetime_checks SELECT COUNT(*)=13
+  FROM account_tokens AS t JOIN original_tokens AS o USING(id)
+  WHERE t.user_id=o.user_id AND t.token_hash=o.token_hash AND t.created_at=o.created_at
+    AND t.purpose=o.purpose AND t.auth_version=o.auth_version
+    AND (o.used_at IS NULL OR t.used_at=o.used_at);
+INSERT INTO lifetime_checks SELECT COUNT(*)=3 AND SUM(({predicate})=(token_hash=SHA2(1,256)))=3
+  FROM account_tokens WHERE token_hash IN (SHA2(1,256),SHA2(2,256),SHA2(3,256));
+INSERT INTO lifetime_checks SELECT COUNT(*)=(SELECT COUNT(*) FROM original_users)
+  FROM users u JOIN original_users o ON o.id=u.id AND BINARY u.password_hash=BINARY o.password_hash
+    AND u.auth_version=o.auth_version AND u.status=o.status;
+SET timestamp=DEFAULT;
+SELECT COUNT(*) FROM lifetime_checks;
+"""
 
 
 def snapshot(compose):
@@ -218,10 +285,16 @@ def production():
     assert upgraded.splitlines() == ['11', 'admin', '0'], upgraded
     print('PASS account migration preserves existing stock, credentials and unknown monthly salaries', flush=True)
 
+    result = root_sql(compose, token_upgrade_sql(), 'warehouse_upgrade_test')
+    if result != '6':
+        raise AssertionError('Unexpected token upgrade check count: ' + result)
+    print('PASS token upgrade, rerun, preserved accounts and 1799/1800/1801-second boundaries', flush=True)
     run(compose + ['stop'])
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run without -O to enable verification assertions.')
     if os.environ.get('GITHUB_ACTIONS') != 'true' or not os.environ.get('RUNNER_TEMP'):
         raise SystemExit('This orchestration runs only on disposable GitHub Actions runners; use docker_smoke.py on your own isolated test copy.')
     (ROOT / '.local').mkdir(exist_ok=True)

@@ -132,15 +132,48 @@ umask 077
 
 ## 更新既有安裝
 
-本次桌面介面更新不變更資料表。已使用帳號管理版本的安裝，依前節完成備份後，從原專案目錄執行：
+已有 11 張表的安裝須同步更新 PHP 和資料庫。先暫停 CLI 核發、停止網站並等候交易結束。依[一次性連結升級](#一次性連結升級)核對備份與舊資料，逐行執行，遇錯即停。舊版只有 8 或 9 張表時，請先看下方舊版說明。
 
 ```sh
+./bin/production.sh stop proxy web
+# 依前節備份，確認可還原後再繼續。
 git pull --ff-only
+./bin/production.sh exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot warehouse' < database/migrations/20261216-token-lifetime.sql
+# 核對欄位與資料後再啟動網站。
 ./bin/production.sh up -d --build
 ./bin/production.sh ps
 ```
 
 保留 `.env.production`、原專案名稱與資料卷，帳號及業務資料會沿用。更新後重新整理網頁，分別確認工作台、庫存倉庫導覽、申請摘要及進出貨紀錄。若 `git pull` 提示有本機修改，先保存或處理修改，再更新。
+
+### 一次性連結升級
+
+新版以 `created_at` 計算連結期限。PHP 連線與升級腳本均採 UTC+8，核發時由 MySQL 寫入建立時間。兌換時必須已到建立時間，且距建立未滿 30 分鐘。若 10:00:00 核發，10:29:59 仍可驗證，10:30:00 即失效。用途、版本、帳號狀態、員工在職及未使用等條件仍須符合。
+
+1. 停止所有寫入後，將完整備份存放在私人位置，還原到另一個空白測試庫。核對 11 張表的筆數、帳號與密碼雜湊、庫存及異動資料，勿輸出帳密或連結。確認舊資料也採 UTC+8。若時區、欄位或資料來源不明，先停止升級。
+2. 以管理帳號在目標庫執行 `SHOW COLUMNS FROM account_tokens`。若仍有舊欄位，用下列查詢確認升級時將撤銷的連結數。執行升級前，若又有連結到期，實際撤銷數會增加。自行安裝可用 `mysql -u root -p warehouse < database/migrations/20261216-token-lifetime.sql`，需具備讀寫、ALTER、建立與執行及移除程序的權限。請勿使用 `--force`。
+
+```sql
+SET time_zone = '+08:00';
+SELECT COUNT(*) AS will_revoke
+FROM account_tokens AS t
+JOIN users AS u ON u.id=t.user_id
+LEFT JOIN employees AS e ON e.id=u.employee_id
+WHERE t.used_at IS NULL AND (
+    t.expires_at IS NULL OR t.expires_at <= CURRENT_TIMESTAMP
+    OR t.created_at > CURRENT_TIMESTAMP
+    OR DATE_ADD(t.created_at, INTERVAL 30 MINUTE) IS NULL
+    OR t.expires_at < DATE_ADD(t.created_at, INTERVAL 30 MINUTE)
+    OR t.auth_version <> u.auth_version
+    OR (u.employee_id IS NOT NULL AND NOT (e.employment_status <=> 'active'))
+    OR NOT ((t.purpose='activate' AND u.status='pending' AND u.password_set_at IS NULL)
+         OR (t.purpose='reset' AND u.status='active' AND u.password_set_at IS NOT NULL))
+);
+```
+
+3. 腳本保留既有使用或撤銷時間。尚未使用的舊連結若原期限較短、已過期、建立時間在未來、版本過舊或身分狀態不符，會先標記撤銷，必要時請重新核發。較長的期限縮至建立後 30 分鐘。腳本不改密碼或建立時間。若已移除 `expires_at`，重跑會略過資料更新。
+4. 啟動前確認剩下 `id, user_id, token_hash, purpose, auth_version, used_at, created_at` 七欄，逐表比對備份，除預期的撤銷與移除欄位外，資料須一致。啟動後以測試帳號驗證登入、啟用、重設及重用拒絕，再開放服務。
+5. MySQL 的 ALTER 會隱含提交。若執行中斷，保持停機，核對欄位與已撤銷筆數，修正錯誤後可重跑。若須退版，請將停機備份還原至獨立資料庫，核對後撤銷所有尚未使用的連結，再配合原版 PHP 切換。若已恢復寫入，須先核對期間新增的交易，避免以舊備份覆蓋新資料。
 
 ### 2026-11-26 前的舊版資料庫
 

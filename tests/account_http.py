@@ -148,7 +148,7 @@ def exercise_accounts(base, password, issue, query, ca=None):
     print('PASS one-time setup, token replacement/replay, immutable ownership and immediate session revocation', flush=True)
 
     expired = token(name)
-    query('UPDATE account_tokens SET expires_at=DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 1 MINUTE) WHERE user_id=?', [pending['id']])
+    query('UPDATE account_tokens SET created_at=DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 31 MINUTE) WHERE user_id=? AND used_at IS NULL', [pending['id']])
     activate(expired, expected='error')
     disabled_token = token(name)
     action(name, 'account_status', {'status': 'disabled'})

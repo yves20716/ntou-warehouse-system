@@ -63,3 +63,7 @@ php tests/form_tokens.php
 ```
 
 `form_tokens.php` 會產生含 513 筆待處理申請的頁面，確認第一筆至最後一筆表單的操作代碼皆有效。
+
+已有 11 張表的 QA 庫請依[升級說明](../docs/DEPLOYMENT.md#一次性連結升級)套用 `20261216-token-lifetime.sql`。全新建表及新版八表升級流程已直接採用七欄的 `account_tokens`。
+
+`docker_verify.py production` 只在隔離的 GitHub Actions 環境執行。測試會在舊版升級測試庫重建歷史欄位，固定 MySQL 工作階段時間，連跑兩次期限升級，檢查第 1799、1800、1801 秒、期限長短、已撤銷、舊版本、未來時間、待啟用帳號、用途不符和員工離職，也核對升級前後的帳號與憑證資料。舊欄位只供模擬歷史資料與升級使用。

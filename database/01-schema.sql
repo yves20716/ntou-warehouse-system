@@ -120,7 +120,6 @@ CREATE TABLE account_tokens (
     token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
     purpose ENUM('activate','reset') NOT NULL,
     auth_version INT UNSIGNED NOT NULL,
-    expires_at DATETIME NOT NULL,
     used_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX token_user (user_id, used_at),

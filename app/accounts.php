@@ -186,7 +186,9 @@ function set_password_from_token(): string
         $reference = rows('SELECT user_id FROM account_tokens WHERE token_hash=?', [$digest])[0] ?? null;
         if (!$reference) throw new DomainException('設定連結已失效，請向主機管理者取得新連結。');
         $account = rows('SELECT * FROM users WHERE id=? FOR UPDATE', [$reference['user_id']])[0] ?? null;
-        $link = rows('SELECT *, expires_at > CURRENT_TIMESTAMP AS unexpired FROM account_tokens WHERE token_hash=? FOR UPDATE', [$digest])[0] ?? null;
+        $link = rows('SELECT *, created_at <= CURRENT_TIMESTAMP
+                        AND DATE_ADD(created_at, INTERVAL 30 MINUTE) > CURRENT_TIMESTAMP AS unexpired
+                      FROM account_tokens WHERE token_hash=? FOR UPDATE', [$digest])[0] ?? null;
         if (!$account || !$link || !$link['unexpired'] || $link['used_at'] !== null
             || (int)$link['auth_version'] !== (int)$account['auth_version']
             || $account['status'] === 'disabled'
@@ -246,8 +248,8 @@ function issue_account_link(string $username, string $base): string
         if ($purpose === 'activate' && $account['status'] !== 'pending') throw new DomainException('帳號狀態不符，請確認資料。');
         $conn->prepare('UPDATE users SET auth_version=auth_version+1,reset_requested_at=CURRENT_TIMESTAMP WHERE id=?')->execute([$account['id']]);
         revoke_account_tokens((int)$account['id']);
-        $conn->prepare('INSERT INTO account_tokens (user_id,token_hash,purpose,auth_version,expires_at)
-                        VALUES (?,?,?,?,DATE_ADD(CURRENT_TIMESTAMP,INTERVAL 30 MINUTE))')
+        $conn->prepare('INSERT INTO account_tokens (user_id,token_hash,purpose,auth_version)
+                        VALUES (?,?,?,?)')
             ->execute([$account['id'], hash('sha256', $token), $purpose, (int)$account['auth_version'] + 1]);
         admin_audit_record('link_issued', $purpose === 'activate' ? '主機管理者產生啟用連結，有效 30 分鐘。' : '主機管理者產生重設連結，有效 30 分鐘。', (int)$account['id']);
     });

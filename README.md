@@ -103,17 +103,23 @@ php -S 127.0.0.1:8080 -t public
 
 ## 更新已有的本機安裝
 
-本次桌面介面更新不變更資料表。已使用帳號管理版本的安裝，先備份，再從原專案目錄更新：
+已有 11 張表的安裝須同步更新 PHP 和資料庫。先暫停 CLI 核發、停止網站並等候交易結束。依[一次性連結升級](docs/DEPLOYMENT.md#一次性連結升級)核對備份與舊資料，逐行執行，遇錯即停。舊版只有 8 或 9 張表時，請先看下方舊版說明。
 
 ```sh
+docker compose stop web
+umask 077
 mkdir -p backups
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -u"$MYSQL_USER" --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' > backups/before-desktop-update.sql
+backup=$(mktemp backups/before-token-upgrade.XXXXXXXX)
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -u"$MYSQL_USER" --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' > "$backup"
+printf '備份檔 %s\n' "$backup"
 git pull --ff-only
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < database/migrations/20261216-token-lifetime.sql
+# 核對欄位與資料後再啟動網站。
 docker compose up -d --build
 docker compose ps
 ```
 
-若同名備份已存在，請先換一個檔名。保留原專案目錄、`.env` 與資料卷；帳號、貨物和庫存會沿用既有資料。更新後重新整理網頁即可看到新介面。`git pull` 若提示本機有未提交修改，先保存或處理這些修改，再更新。
+保留原專案目錄、`.env` 與資料卷，帳號、貨物和庫存會沿用既有資料。更新後重新整理網頁即可看到新介面。`git pull` 若提示本機有未提交修改，先保存或處理這些修改，再更新。
 
 不要執行 `docker compose down -v`，也不要重新匯入 `02-seed.sql`，以免移除或覆寫既有資料。備份已由 Git 排除，應保存在私人位置。正式環境請依[部署文件的更新步驟](docs/DEPLOYMENT.md#更新既有安裝)操作。
 
