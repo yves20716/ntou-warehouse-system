@@ -4,6 +4,8 @@
 
 [GitHub Actions](https://github.com/yves20716/ntou-warehouse-system/actions/workflows/demo.yml) 會在乾淨的 Ubuntu 24.04 amd64 與 arm64 主機上，分別驗證本機示範版與正式部署版。也可從該頁按 **Run workflow** 重新執行。
 
+預設模式只載入 `web` 和 `db`。`demo` 模式另檢查 phpMyAdmin 的本機連接埠、登入表單及 MySQL 連線。
+
 檢查內容包括空資料卷建表、示範資料筆數、四個帳號登入、客戶申請入庫 10／倉儲確認、出庫 3 後餘量為 7、取消及未受理、客戶隔離、人員資料新增修改刪除，離職主管選單與既有關聯保留、品項的 SQL 庫存總量與批次數，以及關閉再啟動後資料是否完整保留。帳號檢查涵蓋待啟用、停用、密碼重設、憑證單次使用與角色限制。正式部署版另外測 Apache、Caddy 本機 HTTPS 憑證、Secure Cookie、私人檔案無法存取、CLI 建帳號、限制資料庫權限、備份還原及舊版 migration。
 
 新版桌面介面的 HTTP 測試會核對貨物總量、批次數及帶正負號的進出貨數量；同一品項的名稱與操作按鈕可連到同一個編輯表單。驗證結果見 [Docker 驗證紀錄](../docs/DOCKER-VERIFICATION.md)。

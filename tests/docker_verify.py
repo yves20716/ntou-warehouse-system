@@ -173,10 +173,18 @@ def accounts(compose, base, ca=None):
 
 
 def seeded():
-    compose = ['docker', 'compose']
-    # Same build/start as README; --wait only waits for readiness before automated requests.
+    base = ['docker', 'compose']
+    assert set(run(base + ['config', '--services'], capture=True).splitlines()) == {'db', 'web'}
+    compose = base + ['--profile', 'demo']
     run(compose + ['up', '--build', '-d', '--wait', '--wait-timeout', '240'])
-    wait_http('http://127.0.0.1:8080')
+    opener = wait_http('http://127.0.0.1:8080')
+    assert run(compose + ['port', 'phpmyadmin', '80'], capture=True) == '127.0.0.1:8081'
+    with opener.open('http://127.0.0.1:8081/', timeout=10) as response:
+        html = response.read()
+        assert response.status == 200 and b'pma_username' in html and b'pma_password' in html
+    run(compose + ['exec', '-T', 'phpmyadmin', 'php', '-r',
+                   "exit(getenv('PMA_HOST') === 'db' && @fsockopen('db', 3306, timeout: 3) ? 0 : 1);"])
+    print('PASS optional phpMyAdmin login page, loopback binding and MySQL connection', flush=True)
     check_schema(compose)
     expected = {'users': 4, 'clients': 2, 'goods': 5, 'inventory': 4, 'movements': 6, 'stock_requests': 0}
     for table, count in expected.items():

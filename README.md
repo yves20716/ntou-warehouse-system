@@ -1,22 +1,44 @@
 # NEXUS WMS 公共倉儲管理系統
 
-海大資料庫系統期末專題，以 PHP 與 MySQL 建置。客戶可建立貨物品項、申請入庫或出庫、查詢處理進度；倉儲員工確認收發後更新庫存，記錄每批貨物的儲區與進出數量。管理員維護登入帳號、員工資料與帳號啟停紀錄。
+海大資料庫系統期末專題，以 PHP 與 MySQL 建置。客戶可建立貨物品項、申請入庫或出庫、查詢處理進度。倉儲員工確認收發後更新庫存，記錄每批貨物的儲區與進出數量。管理員維護員工資料、管理帳號並查閱異動紀錄。
 
 | 用途 | 說明 |
 | --- | --- |
-| 本機安裝 | 下方「在本機啟動」 |
+| 本機安裝 | [網站、MySQL 與 phpMyAdmin](#本機排練) · [English setup guide](docs/LOCAL-SETUP.md) |
+| 英文講稿 | [3NF 與 BCNF 雙人講稿 PDF](docs/demo/Normalization-EN.pdf) · [可編輯文字版](docs/demo/Normalization-EN.md) |
 | 客戶、倉儲與管理員操作 | [完整使用流程](docs/USAGE.md) |
 | 網路部署 | [網路部署、建帳號與備份](docs/DEPLOYMENT.md) |
 | 程式與資料庫測試 | [回歸測試](tests/README.md) |
 | 課程 Demo | [Demo 講解 PDF](docs/demo/NEXUS-WMS-Demo.pdf)、[評分項目與程式對照](docs/PROJECT2-CHECKLIST.md) |
 
-介面以電腦操作為主，上方導覽切換作業。倉儲首頁集中待辦收發與庫存查詢；批次頁依倉庫瀏覽，申請頁並排顯示清單與摘要，進出貨紀錄可按日期查閱。
+介面以電腦操作為主，上方導覽切換作業。倉儲首頁集中待辦收發與庫存查詢。批次頁依倉庫瀏覽，申請頁並排顯示清單與摘要，進出貨紀錄可按日期查閱。
+
+## 本機排練
+
+把這段話貼給能操作本機終端機的 AI，或直接照 [English setup guide](docs/LOCAL-SETUP.md) 執行。
+
+> 請在我的電腦架設 https://github.com/yves20716/ntou-warehouse-system 。請依 main 分支的 docs/LOCAL-SETUP.md，用 Docker Compose 的 demo 模式啟動網站、MySQL 和 phpMyAdmin。保留既有專案與資料卷，只使用本機可用的連接埠。確認兩個登入頁都能開啟、warehouse 有 11 張表後，給我實際網址、示範帳密和下次啟停指令。測完保持服務開啟。
+
+已下載最新版並啟動 Docker 的使用者，可在 `compose.yaml` 所在資料夾執行以下指令。
+
+```sh
+docker compose --profile demo up -d --build --wait
+```
+
+| 入口 | 示範帳號 | 預設示範密碼 |
+| --- | --- | --- |
+| [倉儲網站](http://127.0.0.1:8080/) | 客戶 `client`、`client2`，倉儲 `employee`，管理員 `hr` | `WarehouseDemo!26` |
+| [phpMyAdmin](http://127.0.0.1:8081/) | `warehouse` | `warehouse-local-demo` |
+
+登入 phpMyAdmin 後，選擇 `warehouse` 資料庫。英文講稿用到 `goods`、`inventory` 和 `account_tokens` 三張表的「結構」頁。若建庫時自訂了 `WAREHOUSE_DB_PASSWORD`，請用當時設定的密碼。
+
+排練結束執行 `docker compose --profile demo stop`。下次在同一資料夾執行 `docker compose --profile demo up -d --wait`，即可沿用上次的資料。若連接埠已占用，可在 `.env` 分別設定 `WAREHOUSE_PORT` 和 `WAREHOUSE_PMA_PORT`。
 
 ![收發工作台：待辦、庫存查詢與直接收發](docs/images/desktop-workbench.jpg)
 
 各台電腦的本機安裝使用獨立資料庫。多人共用庫存資料時，請部署 HTTPS 網站，並連線至同一個服務。
 
-## 在本機啟動
+## 只啟動網站與 MySQL
 
 先準備 Git、Docker 與 Docker Compose，確認 Docker 已啟動。macOS、Windows 可使用 Docker Desktop，Linux 可使用 Docker Engine 加 Compose。取得專案後執行：
 
@@ -29,7 +51,7 @@ docker compose ps
 
 等 `docker compose ps` 顯示 `db` 為 healthy、`web` 已啟動後，在瀏覽器開啟 `http://localhost:8080`。首次啟動會在新的 MySQL 資料卷建立資料表並載入示範資料。
 
-若 8080 已被占用，在專案根目錄的 `.env` 寫入 `WAREHOUSE_PORT=8081`，再執行相同指令，網址改成 `http://localhost:8081`。`.env` 不會提交到 Git。執行 `docker compose stop` 可關閉服務，`docker compose up -d` 可再次開啟，原資料會保留。
+若 8080 已被占用，在專案根目錄的 `.env` 寫入 `WAREHOUSE_PORT=18080`，再執行相同指令，網址改成 `http://localhost:18080`。`.env` 不會提交到 Git。執行 `docker compose stop` 可關閉服務，`docker compose up -d` 可再次開啟，原資料會保留。
 
 四組示範帳號的密碼都是 `WarehouseDemo!26`。資料庫裡的人名、公司與貨物僅供本機展示。
 
@@ -103,7 +125,7 @@ php -S 127.0.0.1:8080 -t public
 
 ## 更新已有的本機安裝
 
-已有 11 張表的安裝須同步更新 PHP 和資料庫。先暫停 CLI 核發、停止網站並等候交易結束。依[一次性連結升級](docs/DEPLOYMENT.md#一次性連結升級)核對備份與舊資料，逐行執行，遇錯即停。舊版只有 8 或 9 張表時，請先看下方舊版說明。
+若先前以 `demo` 模式啟動 phpMyAdmin，先執行 `docker compose --profile demo stop phpmyadmin`。已有 11 張表的安裝須同步更新 PHP 和資料庫。先暫停 CLI 核發、停止網站並等候交易結束。依[一次性連結升級](docs/DEPLOYMENT.md#一次性連結升級)核對備份與舊資料，逐行執行，遇錯即停。舊版只有 8 或 9 張表時，請先看下方舊版說明。
 
 ```sh
 docker compose stop web

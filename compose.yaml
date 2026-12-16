@@ -28,5 +28,22 @@ services:
       db:
         condition: service_healthy
 
+  phpmyadmin:
+    image: phpmyadmin:5.2.3
+    profiles: ["demo"]
+    environment:
+      PMA_HOST: db
+      PMA_PORT: "3306"
+    ports:
+      - "127.0.0.1:${WAREHOUSE_PMA_PORT:-8081}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 80, timeout: 2) ? 0 : 1);"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
 volumes:
   warehouse-data:
