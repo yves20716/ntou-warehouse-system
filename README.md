@@ -5,6 +5,7 @@
 | 用途 | 說明 |
 | --- | --- |
 | 本機安裝 | [網站、MySQL 與 phpMyAdmin](#本機排練) · [English setup guide](docs/LOCAL-SETUP.md) |
+| 已評評分表 | [列印版 PDF](docs/demo/已評評分表.pdf) · [可編輯 Word 檔](docs/demo/已評評分表.docx) |
 | 全系統英文講稿 | [上台講稿與畫面提示 PDF](docs/demo/Full-System-EN.pdf) · [可編輯文字版](docs/demo/Full-System-EN.md) |
 | 正規化補充 | [3NF 與 BCNF 英文問答 PDF](docs/demo/Normalization-EN.pdf) · [文字版](docs/demo/Normalization-EN.md) |
 | 客戶、倉儲與管理員操作 | [完整使用流程](docs/USAGE.md) |
