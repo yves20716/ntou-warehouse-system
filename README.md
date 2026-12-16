@@ -5,7 +5,8 @@
 | 用途 | 說明 |
 | --- | --- |
 | 本機安裝 | [網站、MySQL 與 phpMyAdmin](#本機排練) · [English setup guide](docs/LOCAL-SETUP.md) |
-| 英文講稿 | [3NF 與 BCNF 雙人講稿 PDF](docs/demo/Normalization-EN.pdf) · [可編輯文字版](docs/demo/Normalization-EN.md) |
+| 全系統英文講稿 | [上台講稿與畫面提示 PDF](docs/demo/Full-System-EN.pdf) · [可編輯文字版](docs/demo/Full-System-EN.md) |
+| 正規化補充 | [3NF 與 BCNF 英文問答 PDF](docs/demo/Normalization-EN.pdf) · [文字版](docs/demo/Normalization-EN.md) |
 | 客戶、倉儲與管理員操作 | [完整使用流程](docs/USAGE.md) |
 | 網路部署 | [網路部署、建帳號與備份](docs/DEPLOYMENT.md) |
 | 程式與資料庫測試 | [回歸測試](tests/README.md) |
@@ -30,7 +31,9 @@ docker compose --profile demo up -d --build --wait
 | [倉儲網站](http://127.0.0.1:8080/) | 客戶 `client`、`client2`，倉儲 `employee`，管理員 `hr` | `WarehouseDemo!26` |
 | [phpMyAdmin](http://127.0.0.1:8081/) | `warehouse` | `warehouse-local-demo` |
 
-登入 phpMyAdmin 後，選擇 `warehouse` 資料庫。英文講稿用到 `goods`、`inventory` 和 `account_tokens` 三張表的「結構」頁。若建庫時自訂了 `WAREHOUSE_DB_PASSWORD`，請用當時設定的密碼。
+排練時，用一般視窗登入客戶帳號，無痕視窗登入倉儲帳號。依[英文講稿](docs/demo/Full-System-EN.md)建立品項、入庫 10 箱、出庫 3 箱，再核對庫存餘量和兩筆進出貨紀錄。
+
+登入 phpMyAdmin 後，選擇 `warehouse` 資料庫，開啟 `goods` 和 `inventory` 的「結構」頁，對照品項和批次的關係。若建庫時自訂了 `WAREHOUSE_DB_PASSWORD`，請用當時設定的密碼。
 
 排練結束執行 `docker compose --profile demo stop`。下次在同一資料夾執行 `docker compose --profile demo up -d --wait`，即可沿用上次的資料。若連接埠已占用，可在 `.env` 分別設定 `WAREHOUSE_PORT` 和 `WAREHOUSE_PMA_PORT`。
 

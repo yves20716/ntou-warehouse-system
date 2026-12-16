@@ -1,6 +1,6 @@
 # Run NEXUS WMS on your computer
 
-The local demo includes the PHP website, MySQL and phpMyAdmin. Each computer has its own copy of the sample data. The [two-minute English script](demo/Normalization-EN.pdf) uses the **Structure** tab in phpMyAdmin.
+The local demo includes the PHP website, MySQL and phpMyAdmin. Each computer has its own copy of the sample data. The [English presentation script](demo/Full-System-EN.pdf) follows one product through the website and shows how to trace it in MySQL. The [editable script](demo/Full-System-EN.md) includes links to the code.
 
 ## Prompt for a coding assistant
 
@@ -38,12 +38,17 @@ Check that `db` and `phpmyadmin` are healthy and `web` is running. Open both URL
 docker compose exec -T web php -r "require 'app/bootstrap.php'; echo count(rows('SHOW TABLES')), PHP_EOL;"
 ```
 
-For the [English presentation](demo/Normalization-EN.md), open each table in phpMyAdmin and select **Structure**.
+## Rehearse the presentation
+
+Use separate browser sessions for `client` and `employee`. In the staff window, create one unused item called `Draft-17` for 海岬選物. Follow the [script](demo/Full-System-EN.md) to receive ten boxes of Blue Mugs-17 and ship three. Check for seven boxes, one batch and two movements. Only delete the unused draft. Use a new number in all three names for each rehearsal.
+
+In phpMyAdmin, select **warehouse** and open **Structure** for `goods` and `inventory`. The [normalization Q&A](demo/Normalization-EN.pdf) also covers `account_tokens`.
 
 | Table | What to show |
 | --- | --- |
 | `goods` | The unique index on `client_id` and `name` identifies one item for a client. |
 | `inventory` | `goods_id` links each batch to its item. Join the two tables to find the owner. |
+| `movements` | Both rows have the same `stock_id`. The type distinguishes ten boxes in from three boxes out. |
 | `account_tokens` | `created_at` records when a token was issued. The [PHP validation query](../app/accounts.php) adds 30 minutes when the user submits a password. This table can be empty. |
 
 ## Returning to a practice copy

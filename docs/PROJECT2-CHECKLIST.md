@@ -1,6 +1,6 @@
 # Project 2 展示與檢查
 
-[Demo 講解 PDF](demo/NEXUS-WMS-Demo.pdf) 提供啟動步驟、操作流程與講稿。以下按評分項目列出系統畫面與程式位置。
+[全系統英文講稿](demo/Full-System-EN.pdf) 按上台操作順序列出講稿與畫面提示。啟動步驟見 [Demo 講解 PDF](demo/NEXUS-WMS-Demo.pdf)。下表可依評分項目查找畫面與程式碼。
 
 ## 基本功能
 
